@@ -44,7 +44,8 @@ public sealed class HidRequest : IDisposable
     internal static readonly HashSet<string> Blocked = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Marcas que recebem pergunta e ja foram conferidas em aparelho real: perguntam sem licenca. Nenhuma em 2026-11-12.</summary>
-    internal static readonly HashSet<ushort> Tested = new();
+    /// Fork pedrocirinoo: 3554 (Compx: VGN/VXE e o Redragon M916 PRO 4K, conferido no aparelho real em 2026-11-26).
+    internal static readonly HashSet<ushort> Tested = new() { 0x3554 };
 
     private static volatile bool _listenOnly;
     private static volatile bool _live;
