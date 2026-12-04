@@ -3,29 +3,36 @@ using System.Text.Json;
 namespace BatteryTray.Core;
 
 /// <summary>
-/// Fork pedrocirinoo: estima quanto tempo a bateria dura. Guarda a % de cada aparelho
-/// desde a ultima carga e a velocidade de descarga (pontos por hora) do ciclo. A conta
-/// usa a velocidade deste ciclo quando ja ha queda de 2+ pontos em 20+ min; antes disso
-/// (por exemplo, em 100% logo depois de carregar), usa a velocidade guardada do ciclo
-/// anterior. Sem nenhuma das duas, nao mostra nada.
+/// Fork pedrocirinoo: estima quanto tempo a bateria dura e quanto falta para carregar.
+/// Guarda a % de cada aparelho no ciclo atual e a velocidade (pontos por hora) dos ultimos
+/// ciclos. A conta usa o ritmo deste ciclo quando ja ha dados; antes disso (por exemplo, em
+/// 100% logo depois de carregar), usa a media dos ciclos anteriores. Sem nenhum dos dois,
+/// nao mostra nada. O mouse no cabo e no receptor e' o mesmo aparelho (DeviceNames.Principal).
 /// </summary>
 public static class Previsao
 {
-    public sealed record Ponto(DateTime Utc, int Percent);
+    /// <param name="Vao">O Joule ficou sem ler antes deste ponto (PC desligado): o tempo ate ele nao conta como carga.</param>
+    public sealed record Ponto(DateTime Utc, int Percent, bool Vao = false);
+
+    /// <summary>Um ciclo medido: pontos por hora e quantos pontos ele andou (o peso dele na media).</summary>
+    public sealed record Ciclo(double Taxa, int Pontos);
 
     private sealed class Estado
     {
-        public Dictionary<string, List<Ponto>> Pontos { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, double> Taxas { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, List<Ponto>> Carga { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, double> TaxasCarga { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, List<double>> CiclosDescarga { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, List<double>> CiclosCarga { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, List<Ponto>> Pontos { get; set; } = new();
+        public Dictionary<string, List<Ponto>> Carga { get; set; } = new();
+        public Dictionary<string, List<Ciclo>> Descargas { get; set; } = new();
+        public Dictionary<string, List<Ciclo>> Cargas { get; set; } = new();
     }
 
     private static readonly object Gate = new();
     private static Estado? _estado;
     private static string Arquivo => Path.Combine(Path.GetDirectoryName(AppPaths.SettingsFile)!, "previsao.json");
+
+    /// <summary>Leituras chegam a cada 1 min; mais que isto sem ler, carregando, e' um vao.</summary>
+    private static readonly TimeSpan VaoDeLeitura = TimeSpan.FromMinutes(10);
+    private static readonly Dictionary<string, DateTime> _vistoCarregando = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> _comVao = new(StringComparer.OrdinalIgnoreCase);
 
     private static Estado Dados()
     {
@@ -37,56 +44,51 @@ public static class Previsao
         }
         catch (Exception ex) { Log.Error("Previsao.Load", ex); }
         _estado ??= new Estado();
-        _estado.Pontos = new(_estado.Pontos, StringComparer.OrdinalIgnoreCase);
-        _estado.Taxas = new(_estado.Taxas, StringComparer.OrdinalIgnoreCase);
+        _estado.Pontos = new(_estado.Pontos ?? new(), StringComparer.OrdinalIgnoreCase);
         _estado.Carga = new(_estado.Carga ?? new(), StringComparer.OrdinalIgnoreCase);
-        _estado.TaxasCarga = new(_estado.TaxasCarga ?? new(), StringComparer.OrdinalIgnoreCase);
-        _estado.CiclosDescarga = new(_estado.CiclosDescarga ?? new(), StringComparer.OrdinalIgnoreCase);
-        _estado.CiclosCarga = new(_estado.CiclosCarga ?? new(), StringComparer.OrdinalIgnoreCase);
+        _estado.Descargas = new(_estado.Descargas ?? new(), StringComparer.OrdinalIgnoreCase);
+        _estado.Cargas = new(_estado.Cargas ?? new(), StringComparer.OrdinalIgnoreCase);
         return _estado;
     }
 
-    /// <summary>Uma leitura nova. Carregando ou subiu: comeca um ciclo novo (a taxa guardada fica).</summary>
+    /// <summary>Uma leitura nova. Carregando, ou subiu: o ciclo de descarga termina e comeca outro.</summary>
     public static void Registrar(string key, int percent, bool charging, DateTime utc)
     {
         lock (Gate)
         {
+            key = DeviceNames.Principal(key);
             var e = Dados();
             if (!e.Pontos.TryGetValue(key, out var pts)) e.Pontos[key] = pts = new List<Ponto>();
-            var ultimo = pts.Count > 0 ? pts[^1] : null;
             if (!e.Carga.TryGetValue(key, out var carga)) e.Carga[key] = carga = new List<Ponto>();
+
             if (charging)
             {
-                // Carregando: o ciclo de descarga termina (vai para a media) e recomeca.
-                if (TaxaDoCiclo(pts) is double fim) Guardar(e.CiclosDescarga, key, fim);
-                pts.Clear();
-                if (percent > 0)
-                {
-                    if (carga.Count > 0 && percent < carga[^1].Percent) carga.Clear();
-                    if (carga.Count == 0 || carga[^1].Percent != percent)
-                    {
-                        carga.Add(new Ponto(utc, percent));
-                        if (TaxaDeCarga(carga) is double tc) e.TaxasCarga[key] = tc;
-                    }
-                }
+                Encerrar(e.Descargas, key, pts, MedirDescarga);
+                if (percent > 0) RegistrarCarga(e, key, carga, percent, utc);
                 Salvar();
                 return;
             }
-            // Saiu da carga: a carga termina (vai para a media) e a proxima comeca do zero.
-            if (TaxaDeCarga(carga) is double fimCarga) Guardar(e.CiclosCarga, key, fimCarga);
-            carga.Clear();
-            if (ultimo is not null && percent > ultimo.Percent + 1)
+
+            bool mudou = Encerrar(e.Cargas, key, carga, MedirCarga);
+            // Subiu sem o Joule ver a carga (aparelho desligado na base): o ciclo tambem termina.
+            if (pts.Count > 0 && percent > pts[^1].Percent + 1) mudou |= Encerrar(e.Descargas, key, pts, MedirDescarga);
+            if (pts.Count == 0 || pts[^1].Percent != percent) // so guarda mudanca
             {
-                // Subiu sem o Joule ver a carga (controle desligado na base): o ciclo tambem termina.
-                if (TaxaDoCiclo(pts) is double fim) Guardar(e.CiclosDescarga, key, fim);
-                pts.Clear();
+                pts.Add(new Ponto(utc, percent));
+                if (pts.Count > 300) pts.RemoveRange(0, pts.Count - 300);
+                mudou = true;
             }
-            if (ultimo is not null && ultimo.Percent == percent && pts.Count > 0) return; // so guarda mudanca
-            pts.Add(new Ponto(utc, percent));
-            if (pts.Count > 300) pts.RemoveRange(0, pts.Count - 300);
-            if (TaxaDoCiclo(pts) is double taxa) e.Taxas[key] = taxa;
-            Salvar();
+            if (mudou) Salvar();
         }
+    }
+
+    private static void RegistrarCarga(Estado e, string key, List<Ponto> carga, int percent, DateTime utc)
+    {
+        if (carga.Count > 0 && percent < carga[^1].Percent) Encerrar(e.Cargas, key, carga, MedirCarga); // outra carga
+        if (carga.Count == 0) _comVao.Remove(key);
+        else if (utc - (_vistoCarregando.TryGetValue(key, out var visto) ? visto : carga[^1].Utc) > VaoDeLeitura) _comVao.Add(key);
+        _vistoCarregando[key] = utc;
+        if (carga.Count == 0 || carga[^1].Percent != percent) carga.Add(new Ponto(utc, percent, _comVao.Remove(key)));
     }
 
     /// <summary>"dura ~5 h" ou null quando ainda nao da para estimar.</summary>
@@ -94,11 +96,10 @@ public static class Previsao
     {
         lock (Gate)
         {
+            key = DeviceNames.Principal(key);
             var e = Dados();
             e.Pontos.TryGetValue(key, out var pts);
-            double? media = Media(e.CiclosDescarga, key) ?? (e.Taxas.TryGetValue(key, out var antiga) ? antiga : null);
-            int queda = pts is { Count: > 0 } ? pts[0].Percent - pts[^1].Percent : 0;
-            double? taxa = Misturar(pts is null ? null : TaxaDoCiclo(pts), queda, media);
+            double? taxa = Misturar(pts is null ? null : MedirDescarga(pts), Media(e.Descargas, key));
             if (taxa is not > 0)
             {
                 // Sem queda ainda: se ficou 1 h+ sem cair 2 pontos, a taxa e' menor que 2/horas,
@@ -133,11 +134,10 @@ public static class Previsao
         lock (Gate)
         {
             if (percentAgora >= 100) return null;
+            key = DeviceNames.Principal(key);
             var e = Dados();
             e.Carga.TryGetValue(key, out var pts);
-            double? media = Media(e.CiclosCarga, key) ?? (e.TaxasCarga.TryGetValue(key, out var antiga) ? antiga : null);
-            int subida = pts is { Count: > 0 } ? pts[^1].Percent - pts[0].Percent : 0;
-            double? taxa = Misturar(pts is null ? null : TaxaDeCarga(pts), subida, media);
+            double? taxa = Misturar(pts is null ? null : MedirCarga(pts), Media(e.Cargas, key));
             if (taxa is not > 0) return null;
             double horas = (100 - percentAgora) / taxa.Value;
             string t = horas < 1 ? $"{Math.Max(5, (int)Math.Round(horas * 60 / 5) * 5)} min"
@@ -148,51 +148,67 @@ public static class Previsao
 
     private const int CiclosGuardados = 5;
 
-    /// <summary>Guarda a velocidade de um ciclo terminado; ficam so os ultimos 5.</summary>
-    private static void Guardar(Dictionary<string, List<double>> ciclos, string key, double taxa)
+    /// <summary>Termina um ciclo: guarda a velocidade dele (ficam os ultimos 5) e limpa os pontos. True = havia pontos.</summary>
+    private static bool Encerrar(Dictionary<string, List<Ciclo>> ciclos, string key, List<Ponto> pts, Func<List<Ponto>, Ciclo?> medir)
     {
-        if (!ciclos.TryGetValue(key, out var lista)) ciclos[key] = lista = new List<double>();
-        lista.Add(taxa);
-        if (lista.Count > CiclosGuardados) lista.RemoveRange(0, lista.Count - CiclosGuardados);
+        if (pts.Count == 0) return false;
+        if (medir(pts) is { } ciclo)
+        {
+            if (!ciclos.TryGetValue(key, out var lista)) ciclos[key] = lista = new List<Ciclo>();
+            lista.Add(ciclo);
+            if (lista.Count > CiclosGuardados) lista.RemoveRange(0, lista.Count - CiclosGuardados);
+        }
+        pts.Clear();
+        return true;
     }
 
-    /// <summary>Media dos ciclos guardados, o mais recente pesando mais (pesos 1, 2, 3...).</summary>
-    private static double? Media(Dictionary<string, List<double>> ciclos, string key)
+    /// <summary>Media dos ciclos: pesa mais o recente (1, 2, 3...) e o que andou mais pontos (100 a 15 vale mais que 20 a 10).</summary>
+    private static double? Media(Dictionary<string, List<Ciclo>> ciclos, string key)
     {
-        if (!ciclos.TryGetValue(key, out var lista) || lista.Count == 0) return null;
+        if (!ciclos.TryGetValue(key, out var lista)) return null;
         double soma = 0, pesos = 0;
-        for (int i = 0; i < lista.Count; i++) { soma += lista[i] * (i + 1); pesos += i + 1; }
-        return soma / pesos;
+        for (int i = 0; i < lista.Count; i++)
+        {
+            double peso = (i + 1) * lista[i].Pontos;
+            soma += lista[i].Taxa * peso;
+            pesos += peso;
+        }
+        return pesos > 0 ? soma / pesos : null;
     }
 
     /// <summary>
     /// Ciclo atual + media: o ritmo de agora ganha peso conforme a % anda (vale sozinho com
     /// 20 pontos); sem media, so o de agora; sem dados de agora, so a media.
     /// </summary>
-    private static double? Misturar(double? agora, int pontosAndados, double? media)
+    private static double? Misturar(Ciclo? agora, double? media)
     {
         if (agora is null) return media;
-        if (media is null) return agora;
-        double peso = Math.Clamp(pontosAndados / 20.0, 0, 1);
-        return peso * agora.Value + (1 - peso) * media.Value;
+        if (media is null) return agora.Taxa;
+        double peso = Math.Clamp(agora.Pontos / 20.0, 0, 1);
+        return peso * agora.Taxa + (1 - peso) * media.Value;
     }
 
-    /// <summary>Pontos por hora subindo nesta carga, com 2+ pontos em 10+ min; senao null.</summary>
-    private static double? TaxaDeCarga(List<Ponto> pts)
+    /// <summary>Velocidade desta carga, com 2+ pontos em 10+ min lidos (os vaos ficam de fora); senao null.</summary>
+    private static Ciclo? MedirCarga(List<Ponto> pts)
     {
-        if (pts.Count < 2) return null;
-        int subida = pts[^1].Percent - pts[0].Percent;
-        double horas = (pts[^1].Utc - pts[0].Utc).TotalHours;
-        return subida >= 2 && horas >= 1.0 / 6 ? subida / horas : null;
+        int subida = 0;
+        double horas = 0;
+        for (int i = 1; i < pts.Count; i++)
+        {
+            if (pts[i].Vao) continue;
+            subida += pts[i].Percent - pts[i - 1].Percent;
+            horas += (pts[i].Utc - pts[i - 1].Utc).TotalHours;
+        }
+        return subida >= 2 && horas >= 1.0 / 6 ? new Ciclo(subida / horas, subida) : null;
     }
 
-    /// <summary>Pontos por hora neste ciclo, com queda de 2+ pontos em 20+ min; senao null.</summary>
-    private static double? TaxaDoCiclo(List<Ponto> pts)
+    /// <summary>Velocidade desta descarga, com queda de 2+ pontos em 20+ min; senao null.</summary>
+    private static Ciclo? MedirDescarga(List<Ponto> pts)
     {
         if (pts.Count < 2) return null;
         int queda = pts[0].Percent - pts[^1].Percent;
         double horas = (pts[^1].Utc - pts[0].Utc).TotalHours;
-        return queda >= 2 && horas >= 1.0 / 3 ? queda / horas : null;
+        return queda >= 2 && horas >= 1.0 / 3 ? new Ciclo(queda / horas, queda) : null;
     }
 
     private static void Salvar()
