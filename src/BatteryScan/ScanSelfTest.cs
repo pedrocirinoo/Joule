@@ -357,6 +357,27 @@ internal static class ScanSelfTest
             Previsao.Registrar(k2, 100, false, t0.AddMinutes(50));
             Check("carga: '100% sem carregando' fecha a cauda (20 min)", Previsao.MinutosCarga(k2, 95, t0.AddDays(1)) is > 19 and < 21);
 
+            // Descarga por horas de uso: 6 dias com 2 h de mouse respondendo por dia e o PC desligado no resto.
+            // Cai 5 pontos a cada 4 h de uso (1,25 %/h); por relogio seria ~0,2 %/h.
+            const string k3 = "teste:previsao3";
+            var d0 = t0.AddDays(10);
+            Previsao.Registrar(k3, 100, false, d0);
+            for (int m = 1; m <= 10; m++) Previsao.Registrar(k3, m < 10 ? 100 : 95, false, d0.AddMinutes(m)); // sai do cabo e cai logo
+            double usoTotal = 10 / 60.0;
+            for (int dia = 1; dia <= 6; dia++)
+                for (int m = 0; m < 120; m++)
+                {
+                    usoTotal += 1 / 60.0;
+                    Previsao.Registrar(k3, 95 - (int)((usoTotal - 10 / 60.0) / 4) * 5, false, d0.AddDays(dia).AddMinutes(m));
+                }
+            int Horas(string? texto) => texto is not null && System.Text.RegularExpressions.Regex.Match(texto, @"~(\d+) h") is { Success: true } x ? int.Parse(x.Groups[1].Value) : -1;
+            string? em80 = Previsao.Texto(k3, 80);
+            Check($"descarga: conta so as horas de uso, 80% dura ~64 h de uso (deu \"{em80}\")", Horas(em80) is >= 60 and <= 68 && em80!.Contains("de uso"));
+            Previsao.Registrar(k3, 80, true, d0.AddDays(7)); // carregou: o ciclo vira media
+            Previsao.Registrar(k3, 100, false, d0.AddDays(7).AddHours(2));
+            string? em100 = Previsao.Texto(k3, 100);
+            Check($"descarga: o ciclo guardado vale na proxima carga, 100% dura ~80 h de uso (deu \"{em100}\")", Horas(em100) is >= 76 and <= 84);
+
             Check("previsao do teste grava na pasta do teste", File.Exists(Path.Combine(pasta, "previsao.json")));
         }
         finally

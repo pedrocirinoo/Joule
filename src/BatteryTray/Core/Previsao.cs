@@ -8,11 +8,15 @@ namespace BatteryTray.Core;
 /// ciclos. A conta usa o ritmo deste ciclo quando ja ha dados; antes disso (por exemplo, em
 /// 100% logo depois de carregar), usa a media dos ciclos anteriores. Sem nenhum dos dois,
 /// nao mostra nada. O mouse no cabo e no receptor e' o mesmo aparelho (DeviceNames.Principal).
+/// A descarga conta so as horas de uso: o tempo em que o aparelho responde as leituras (2026-12-17).
+/// Com o PC desligado o M916 quase nao gasta (0,004 %/h), e parado ele dorme e gasta pouco; por
+/// relogio, a previsao mudava com o tempo de PC desligado.
 /// </summary>
 public static class Previsao
 {
     /// <param name="Vao">O Joule ficou sem ler antes deste ponto (PC desligado): o tempo ate ele nao conta como carga.</param>
-    public sealed record Ponto(DateTime Utc, int Percent, bool Vao = false);
+    /// <param name="Uso">Descarga: horas de uso do ciclo ate este ponto. Null em ponto antigo (gravado antes de 2026-12-17): a conta cai no relogio.</param>
+    public sealed record Ponto(DateTime Utc, int Percent, bool Vao = false, double? Uso = null);
 
     /// <summary>Um ciclo medido: pontos por hora e quantos pontos ele andou (o peso dele na media).</summary>
     public sealed record Ciclo(double Taxa, int Pontos);
@@ -25,6 +29,8 @@ public static class Previsao
         public Dictionary<string, List<Ciclo>> Cargas { get; set; } = new();
         /// <summary>Minutos de 95% a 100% nas ultimas cargas: o fim da carga e' bem mais lento (medido 2026-12-16: 70 pontos em 52 min, os 5 ultimos em 39 min).</summary>
         public Dictionary<string, List<double>> Caudas { get; set; } = new();
+        /// <summary>Horas de uso do ciclo de descarga atual: soma dos intervalos entre leituras com resposta (ate 10 min cada).</summary>
+        public Dictionary<string, double> Uso { get; set; } = new();
     }
 
     /// <summary>Daqui ate 100% a carga e' a "cauda", medida a parte em minutos.</summary>
@@ -39,6 +45,8 @@ public static class Previsao
     private static readonly TimeSpan VaoDeLeitura = TimeSpan.FromMinutes(10);
     private static readonly Dictionary<string, DateTime> _vistoCarregando = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> _comVao = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, DateTime> _lidoEm = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, double> _usoSalvo = new(StringComparer.OrdinalIgnoreCase);
 
     private static Estado Dados()
     {
@@ -55,6 +63,7 @@ public static class Previsao
         _estado.Descargas = new(_estado.Descargas ?? new(), StringComparer.OrdinalIgnoreCase);
         _estado.Cargas = new(_estado.Cargas ?? new(), StringComparer.OrdinalIgnoreCase);
         _estado.Caudas = new(_estado.Caudas ?? new(), StringComparer.OrdinalIgnoreCase);
+        _estado.Uso = new(_estado.Uso ?? new(), StringComparer.OrdinalIgnoreCase);
         return _estado;
     }
 
@@ -70,7 +79,8 @@ public static class Previsao
 
             if (charging)
             {
-                Encerrar(e.Descargas, key, pts, MedirDescarga);
+                EncerrarDescarga(e, key, pts);
+                _lidoEm.Remove(key); // o tempo no carregador nao e' uso da bateria
                 if (percent > 0) RegistrarCarga(e, key, carga, percent, utc);
                 Salvar();
                 return;
@@ -83,14 +93,28 @@ public static class Previsao
                 carga.Add(new Ponto(utc, 100));
             bool mudou = EncerrarCarga(e, key, carga);
             // Subiu sem o Joule ver a carga (aparelho desligado na base): o ciclo tambem termina.
-            if (pts.Count > 0 && percent > pts[^1].Percent + 1) mudou |= Encerrar(e.Descargas, key, pts, MedirDescarga);
+            if (pts.Count > 0 && percent > pts[^1].Percent + 1) mudou |= EncerrarDescarga(e, key, pts);
+
+            // Uso: o intervalo desde a leitura anterior conta se o aparelho respondeu ha ate 10 min.
+            // PC desligado, Joule fechado ou mouse dormindo por mais que isso ficam de fora.
+            double uso = e.Uso.GetValueOrDefault(key);
+            if (_lidoEm.TryGetValue(key, out var antes) && utc > antes && utc - antes <= VaoDeLeitura)
+                uso += (utc - antes).TotalHours;
+            _lidoEm[key] = utc;
+            e.Uso[key] = uso;
+
             if (pts.Count == 0 || pts[^1].Percent != percent) // so guarda mudanca
             {
-                pts.Add(new Ponto(utc, percent));
+                pts.Add(new Ponto(utc, percent, Uso: uso));
                 if (pts.Count > 300) pts.RemoveRange(0, pts.Count - 300);
                 mudou = true;
             }
-            if (mudou) Salvar();
+            // O uso cresce a cada leitura: grava a cada 15 min dele, para nao escrever o arquivo todo minuto.
+            if (mudou || uso - _usoSalvo.GetValueOrDefault(key) >= 0.25)
+            {
+                _usoSalvo[key] = uso;
+                Salvar();
+            }
         }
     }
 
@@ -118,17 +142,19 @@ public static class Previsao
                 // entao dura PELO MENOS % x horas / 2 (o numero cresce enquanto nao cai).
                 if (pts is { Count: > 0 } && pts[0].Percent - percentAgora < 2)
                 {
-                    double horasSemCair = (DateTime.UtcNow - pts[0].Utc).TotalHours;
+                    double horasSemCair = pts[0].Uso is { } uso0
+                        ? e.Uso.GetValueOrDefault(key) - uso0
+                        : (DateTime.UtcNow - pts[0].Utc).TotalHours;
                     if (horasSemCair >= 1)
                     {
                         string m = Tempo(percentAgora * horasSemCair / 2, arredondaPraBaixo: true);
-                        return L.T($"dura mais de ~{m}", $"lasts over ~{m}");
+                        return L.T($"dura mais de ~{m} de uso", $"lasts over ~{m} of use");
                     }
                 }
                 return null;
             }
             string t = Tempo(percentAgora / taxa.Value);
-            return L.T($"dura ~{t}", $"lasts ~{t}");
+            return L.T($"dura ~{t} de uso", $"lasts ~{t} of use");
         }
     }
 
@@ -184,6 +210,8 @@ public static class Previsao
             _estado = null;
             _vistoCarregando.Clear();
             _comVao.Clear();
+            _lidoEm.Clear();
+            _usoSalvo.Clear();
         }
     }
 
@@ -201,6 +229,14 @@ public static class Previsao
         }
         pts.Clear();
         return true;
+    }
+
+    /// <summary>Termina uma descarga: guarda a velocidade e zera as horas de uso do ciclo.</summary>
+    private static bool EncerrarDescarga(Estado e, string key, List<Ponto> pts)
+    {
+        e.Uso[key] = 0;
+        _usoSalvo.Remove(key);
+        return Encerrar(e.Descargas, key, pts, MedirDescarga);
     }
 
     /// <summary>Termina uma carga: guarda a velocidade ate 95% e, se ela chegou a 100%, os minutos da cauda.</summary>
@@ -277,12 +313,18 @@ public static class Previsao
         return subida >= 2 && horas >= 1.0 / 6 ? new Ciclo(subida / horas, subida) : null;
     }
 
-    /// <summary>Velocidade desta descarga, com queda de 2+ pontos em 20+ min; senao null.</summary>
+    /// <summary>
+    /// Velocidade desta descarga em pontos por hora de uso, com queda de 2+ pontos em 20+ min; senao null.
+    /// Comeca no primeiro ponto abaixo de 100%: saido do carregador, o M916 cai de 100 para 95 em
+    /// minutos (2026-12-16: 10 min), e isso inflava o ritmo do comeco do ciclo.
+    /// </summary>
     private static Ciclo? MedirDescarga(List<Ponto> pts)
     {
-        if (pts.Count < 2) return null;
-        int queda = pts[0].Percent - pts[^1].Percent;
-        double horas = (pts[^1].Utc - pts[0].Utc).TotalHours;
+        int i0 = pts.Count > 0 && pts[0].Percent >= 100 ? pts.FindIndex(p => p.Percent < 100) : 0;
+        if (i0 < 0 || pts.Count - i0 < 2) return null;
+        var (a, b) = (pts[i0], pts[^1]);
+        int queda = a.Percent - b.Percent;
+        double horas = a.Uso is { } ua && b.Uso is { } ub ? ub - ua : (b.Utc - a.Utc).TotalHours;
         return queda >= 2 && horas >= 1.0 / 3 ? new Ciclo(queda / horas, queda) : null;
     }
 
