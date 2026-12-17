@@ -130,7 +130,9 @@ public sealed class Settings
                     Core.DeviceNames.Use(s.DeviceNames);
                     if (!IsHex(s.AccentColor)) s.AccentColor = "#FF1E3C";
                     s.SavedColors = (s.SavedColors ?? new()).Where(IsHex).Take(5).ToList();
+#if !JOULE_SCAN // o JouleScan compila o Core sem a tela (WPF)
                     Ui.Theme.SetForkAccent(s.AccentColor);
+#endif
                     Providers.GameSirG7.Enabled = s.GameSirG7Enabled; // antes do registro dos providers (Program)
                     return s;
                 }

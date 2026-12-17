@@ -23,11 +23,17 @@ public static class Previsao
         public Dictionary<string, List<Ponto>> Carga { get; set; } = new();
         public Dictionary<string, List<Ciclo>> Descargas { get; set; } = new();
         public Dictionary<string, List<Ciclo>> Cargas { get; set; } = new();
+        /// <summary>Minutos de 95% a 100% nas ultimas cargas: o fim da carga e' bem mais lento (medido 2026-12-16: 70 pontos em 52 min, os 5 ultimos em 39 min).</summary>
+        public Dictionary<string, List<double>> Caudas { get; set; } = new();
     }
+
+    /// <summary>Daqui ate 100% a carga e' a "cauda", medida a parte em minutos.</summary>
+    private const int InicioCauda = 95;
 
     private static readonly object Gate = new();
     private static Estado? _estado;
-    private static string Arquivo => Path.Combine(Path.GetDirectoryName(AppPaths.SettingsFile)!, "previsao.json");
+    private static string? _pasta;
+    private static string Arquivo => Path.Combine(_pasta ?? Path.GetDirectoryName(AppPaths.SettingsFile)!, "previsao.json");
 
     /// <summary>Leituras chegam a cada 1 min; mais que isto sem ler, carregando, e' um vao.</summary>
     private static readonly TimeSpan VaoDeLeitura = TimeSpan.FromMinutes(10);
@@ -48,6 +54,7 @@ public static class Previsao
         _estado.Carga = new(_estado.Carga ?? new(), StringComparer.OrdinalIgnoreCase);
         _estado.Descargas = new(_estado.Descargas ?? new(), StringComparer.OrdinalIgnoreCase);
         _estado.Cargas = new(_estado.Cargas ?? new(), StringComparer.OrdinalIgnoreCase);
+        _estado.Caudas = new(_estado.Caudas ?? new(), StringComparer.OrdinalIgnoreCase);
         return _estado;
     }
 
@@ -69,7 +76,12 @@ public static class Previsao
                 return;
             }
 
-            bool mudou = Encerrar(e.Cargas, key, carga, MedirCarga);
+            // Chegou a 100% no mesmo minuto em que o "carregando" sumiu: esse e' o fim da carga, para medir a cauda.
+            // (O M916 segue "carregando" em 100% ate sair do cabo; outros aparelhos apagam o aviso ao encher.)
+            if (percent >= 100 && carga.Count > 0 && carga[^1].Percent is >= InicioCauda - 10 and < 100
+                && _vistoCarregando.TryGetValue(key, out var visto) && utc - visto <= VaoDeLeitura)
+                carga.Add(new Ponto(utc, 100));
+            bool mudou = EncerrarCarga(e, key, carga);
             // Subiu sem o Joule ver a carga (aparelho desligado na base): o ciclo tambem termina.
             if (pts.Count > 0 && percent > pts[^1].Percent + 1) mudou |= Encerrar(e.Descargas, key, pts, MedirDescarga);
             if (pts.Count == 0 || pts[^1].Percent != percent) // so guarda mudanca
@@ -84,7 +96,7 @@ public static class Previsao
 
     private static void RegistrarCarga(Estado e, string key, List<Ponto> carga, int percent, DateTime utc)
     {
-        if (carga.Count > 0 && percent < carga[^1].Percent) Encerrar(e.Cargas, key, carga, MedirCarga); // outra carga
+        if (carga.Count > 0 && percent < carga[^1].Percent) EncerrarCarga(e, key, carga); // outra carga
         if (carga.Count == 0) _comVao.Remove(key);
         else if (utc - (_vistoCarregando.TryGetValue(key, out var visto) ? visto : carga[^1].Utc) > VaoDeLeitura) _comVao.Add(key);
         _vistoCarregando[key] = utc;
@@ -131,6 +143,19 @@ public static class Previsao
     /// <summary>"carregado em ~40 min" ou null quando ainda nao da para estimar.</summary>
     public static string? TextoCarga(string key, int percentAgora)
     {
+        if (MinutosCarga(key, percentAgora, DateTime.UtcNow) is not { } minutos) return null;
+        double horas = minutos / 60;
+        string t = horas < 1 ? $"{Math.Max(5, (int)Math.Round(horas * 60 / 5) * 5)} min"
+            : $"{Math.Round(horas, horas < 3 ? 1 : 0):0.#} h";
+        return L.T($"carregado em ~{t}", $"charged in ~{t}");
+    }
+
+    /// <summary>
+    /// Minutos ate 100%: a velocidade aprendida ate 95% e, dali, a cauda aprendida (o fim da carga
+    /// e' bem mais lento). Sem cauda medida ainda, a mesma velocidade ate 100%. Null sem dados.
+    /// </summary>
+    internal static double? MinutosCarga(string key, int percentAgora, DateTime agoraUtc)
+    {
         lock (Gate)
         {
             if (percentAgora >= 100) return null;
@@ -138,11 +163,27 @@ public static class Previsao
             var e = Dados();
             e.Carga.TryGetValue(key, out var pts);
             double? taxa = Misturar(pts is null ? null : MedirCarga(pts), Media(e.Cargas, key));
-            if (taxa is not > 0) return null;
-            double horas = (100 - percentAgora) / taxa.Value;
-            string t = horas < 1 ? $"{Math.Max(5, (int)Math.Round(horas * 60 / 5) * 5)} min"
-                : $"{Math.Round(horas, horas < 3 ? 1 : 0):0.#} h";
-            return L.T($"carregado em ~{t}", $"charged in ~{t}");
+            double? cauda = MediaCauda(e, key);
+            if (cauda is null)
+                return taxa is > 0 ? (100 - percentAgora) / taxa.Value * 60 : null;
+            if (percentAgora < InicioCauda)
+                return taxa is > 0 ? (InicioCauda - percentAgora) / taxa.Value * 60 + cauda.Value : null;
+            // Ja na cauda: desconta o tempo desde que chegou a 95% nesta carga.
+            var desde = pts?.FirstOrDefault(p => p.Percent >= InicioCauda);
+            double passou = desde is null ? 0 : (agoraUtc - desde.Utc).TotalMinutes;
+            return Math.Max(5, cauda.Value - passou);
+        }
+    }
+
+    /// <summary>So para o --selftest do JouleScan: le e grava o previsao.json nesta pasta, comecando do zero.</summary>
+    internal static void UsarPasta(string pasta)
+    {
+        lock (Gate)
+        {
+            _pasta = pasta;
+            _estado = null;
+            _vistoCarregando.Clear();
+            _comVao.Clear();
         }
     }
 
@@ -160,6 +201,39 @@ public static class Previsao
         }
         pts.Clear();
         return true;
+    }
+
+    /// <summary>Termina uma carga: guarda a velocidade ate 95% e, se ela chegou a 100%, os minutos da cauda.</summary>
+    private static bool EncerrarCarga(Estado e, string key, List<Ponto> carga)
+    {
+        if (MedirCauda(carga) is { } minutos)
+        {
+            if (!e.Caudas.TryGetValue(key, out var lista)) e.Caudas[key] = lista = new List<double>();
+            lista.Add(minutos);
+            if (lista.Count > CiclosGuardados) lista.RemoveRange(0, lista.Count - CiclosGuardados);
+        }
+        return Encerrar(e.Cargas, key, carga, MedirCarga);
+    }
+
+    /// <summary>Minutos de 95% a 100% nesta carga, sem os vaos; null se ela nao passou pelos dois.</summary>
+    private static double? MedirCauda(List<Ponto> pts)
+    {
+        int a = pts.FindIndex(p => p.Percent >= InicioCauda);
+        int b = pts.FindIndex(p => p.Percent >= 100);
+        if (a < 0 || b <= a) return null;
+        double minutos = 0;
+        for (int i = a + 1; i <= b; i++)
+            if (!pts[i].Vao) minutos += (pts[i].Utc - pts[i - 1].Utc).TotalMinutes;
+        return minutos >= 1 ? minutos : null;
+    }
+
+    /// <summary>Media das caudas, pesando mais a recente.</summary>
+    private static double? MediaCauda(Estado e, string key)
+    {
+        if (!e.Caudas.TryGetValue(key, out var lista) || lista.Count == 0) return null;
+        double soma = 0, pesos = 0;
+        for (int i = 0; i < lista.Count; i++) { soma += lista[i] * (i + 1); pesos += i + 1; }
+        return soma / pesos;
     }
 
     /// <summary>Media dos ciclos: pesa mais o recente (1, 2, 3...) e o que andou mais pontos (100 a 15 vale mais que 20 a 10).</summary>
@@ -188,13 +262,14 @@ public static class Previsao
         return peso * agora.Taxa + (1 - peso) * media.Value;
     }
 
-    /// <summary>Velocidade desta carga, com 2+ pontos em 10+ min lidos (os vaos ficam de fora); senao null.</summary>
+    /// <summary>Velocidade desta carga ate 95%, com 2+ pontos em 10+ min lidos (os vaos e a cauda ficam de fora); senao null.</summary>
     private static Ciclo? MedirCarga(List<Ponto> pts)
     {
         int subida = 0;
         double horas = 0;
         for (int i = 1; i < pts.Count; i++)
         {
+            if (pts[i].Percent > InicioCauda) break; // a cauda (95 a 100%) e' medida a parte
             if (pts[i].Vao) continue;
             subida += pts[i].Percent - pts[i - 1].Percent;
             horas += (pts[i].Utc - pts[i - 1].Utc).TotalHours;

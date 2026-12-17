@@ -85,6 +85,7 @@ internal static class ScanSelfTest
 
         // --- Mandar meu aparelho: nada pessoal sai do PC ---
         RunPrivacyTests();
+        RunPrevisaoTests();
 
         // --- linha de comando ---
         var listen = ScanOptions.Parse(new[] { "--listen", "45" });
@@ -316,6 +317,52 @@ internal static class ScanSelfTest
     }
 
     private static byte[] Utf16(string s) => Encoding.Unicode.GetBytes(s);
+
+
+    /// <summary>Previsao da carga com a carga real do M916 em 2026-12-16 (25% as 19:03, 95% as 19:55, 100% as 20:34).</summary>
+    private static void RunPrevisaoTests()
+    {
+        string pasta = Path.Combine(Path.GetTempPath(), "joule-selftest-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(pasta);
+        try
+        {
+            Previsao.UsarPasta(pasta);
+            const string k = "teste:previsao";
+            var t0 = new DateTime(2026, 12, 16, 22, 3, 0, DateTimeKind.Utc);
+            (int min, int pct)[] subida = { (0, 25), (3, 30), (10, 35), (15, 40), (19, 45), (23, 50), (26, 55), (31, 60),
+                (34, 65), (37, 70), (41, 75), (45, 80), (47, 85), (49, 90), (52, 95) };
+            foreach (var (min, pct) in subida) Previsao.Registrar(k, pct, true, t0.AddMinutes(min));
+            for (int m = 53; m <= 91; m++) Previsao.Registrar(k, m < 91 ? 95 : 100, true, t0.AddMinutes(m)); // le a cada minuto
+            for (int m = 92; m <= 100; m++) Previsao.Registrar(k, 100, true, t0.AddMinutes(m));
+            Previsao.Registrar(k, 100, false, t0.AddMinutes(200)); // saiu do cabo
+
+            // Carga nova em 25%: 70 pontos a ~81%/h (52 min) + cauda de 39 min = 91 min, o real de 16/12.
+            var t1 = t0.AddDays(3);
+            Previsao.Registrar(k, 25, true, t1);
+            double? em25 = Previsao.MinutosCarga(k, 25, t1);
+            Check($"carga: em 25% preve ~91 min (deu {em25:0})", em25 is > 86 and < 96);
+            Check("carga: em 95% preve a cauda (~39 min), nao 4 min", Previsao.MinutosCarga(k, 95, t1) is > 34 and < 44);
+
+            Previsao.Registrar(k, 95, true, t1.AddMinutes(52));
+            for (int m = 53; m <= 72; m++) Previsao.Registrar(k, 95, true, t1.AddMinutes(m));
+            Check("carga: 20 min parado em 95%, faltam ~19 min", Previsao.MinutosCarga(k, 95, t1.AddMinutes(72)) is > 15 and < 24);
+            Check("carga: cauda passou da media, nunca menos de 5 min", Previsao.MinutosCarga(k, 95, t1.AddMinutes(200)) == 5);
+
+            // Aparelho que apaga o "carregando" ao chegar em 100%: a cauda tambem e' medida.
+            const string k2 = "teste:previsao2";
+            Previsao.Registrar(k2, 50, true, t0);
+            Previsao.Registrar(k2, 95, true, t0.AddMinutes(30));
+            for (int m = 31; m < 50; m++) Previsao.Registrar(k2, 95, true, t0.AddMinutes(m));
+            Previsao.Registrar(k2, 100, false, t0.AddMinutes(50));
+            Check("carga: '100% sem carregando' fecha a cauda (20 min)", Previsao.MinutosCarga(k2, 95, t0.AddDays(1)) is > 19 and < 21);
+
+            Check("previsao do teste grava na pasta do teste", File.Exists(Path.Combine(pasta, "previsao.json")));
+        }
+        finally
+        {
+            try { Directory.Delete(pasta, true); } catch { }
+        }
+    }
 
     private static void Eq<T>(string name, T expected, T actual)
     {

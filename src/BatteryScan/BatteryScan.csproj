@@ -16,6 +16,8 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <!-- Core/Autostart usa Application.ExecutablePath; nao ha janela nenhuma aqui. -->
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Settings.cs pula a parte da tela (Ui.Theme, WPF), que o coletor nao compila. -->
+    <DefineConstants>$(DefineConstants);JOULE_SCAN</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
