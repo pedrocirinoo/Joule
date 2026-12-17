@@ -47,8 +47,6 @@ public sealed class ReadingService : IDisposable
 
         foreach (var p in registry.HidProviders.OfType<IPassiveListenerProvider>())
             p.ValueChanged += () => LiveValueChanged?.Invoke();
-        // Fork: o G7 Pro avisa quando a % muda; a leitura ao vivo so repinta a linha dele.
-        Providers.GameSirG7.ValueChanged += () => LiveValueChanged?.Invoke();
     }
 
     /// <summary>
@@ -75,12 +73,6 @@ public sealed class ReadingService : IDisposable
                 var entry = ReadHid(provider, claimed, _lastCollections);
                 if (entry is not null) replaced[entry.Key] = entry;
             }
-            if (passive && Providers.GameSirG7.LiveEntry?.Invoke() is { } g7)
-            {
-                _cache.Update(g7.Key, g7.OriginalName, g7.HardwareId, g7.Reading);
-                g7.Cache = _cache.Get(g7.Key);
-                replaced[g7.Key] = g7;
-            }
 
             var btEntries = new List<DeviceEntry>();
             foreach (var standalone in bluetooth ? _registry.StandaloneProviders.OfType<Providers.BluetoothPnpProvider>() : Enumerable.Empty<Providers.BluetoothPnpProvider>())
@@ -99,9 +91,6 @@ public sealed class ReadingService : IDisposable
                 .Select(d => replaced.TryGetValue(d.Key, out var fresh) ? fresh : d)
                 .Concat(btEntries)
                 .ToList();
-            // Fork: linha ao vivo que ainda nao existia (G7 Pro acabou de ligar) entra sozinha.
-            foreach (var (key, entry) in replaced)
-                if (!devices.Any(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase))) devices.Add(entry);
             devices.Sort(CompareForDisplay);
 
             return new RefreshResult { Devices = devices, WhenUtc = previous.WhenUtc, FatalError = previous.FatalError };

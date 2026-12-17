@@ -555,19 +555,13 @@ internal static class Turkish
         ["the receiver didn’t answer; the request may not be permitted, the headset may be off, or Armoury Crate may be holding the channel"] = "the receiver didn’t answer; the request may not be permitted, the headset may be off, or Armoury Crate may be holding the channel", // TODO
 
         // New texts, still in English. Translate the right-hand side and delete "// TODO".
-        ["Devices"] = "Cihazlar",
-        ["Each time the controller turns on, it vibrates and blinks. Needs GameSir Nexus installed."] = "Kumanda her açıldığında titrer ve yanıp söner. GameSir Nexus kurulu olmalıdır.",
         ["Joule color"] = "Joule rengi",
         ["Off in this fork"] = "Bu çatalda kapalı",
         ["Pick a color"] = "Renk seç",
         ["Pick a color from the screen"] = "Ekrandan renk al",
-        ["Read the GameSir G7 Pro"] = "GameSir G7 Pro'yu oku",
         ["Save"] = "Kaydet",
         ["Save color"] = "Rengi kaydet",
         ["active"] = "etkin",
-        ["controller channel not open yet"] = "kumanda kanalı henüz açık değil",
-        ["controller did not respond. Move it and refresh"] = "kumanda yanıt vermedi. Hareket ettirip yenileyin",
         ["inactive"] = "etkin değil",
-        ["switching the receiver to the battery mode; the value shows up on its own"] = "alıcı pil moduna geçiriliyor; değer kendiliğinden görünecek",
     };
 }

@@ -427,20 +427,14 @@ internal static partial class RussianTranslations
         ["✓ Copied"] = "✓ Copied", // TODO
 
         // New texts, still in English. Translate the right-hand side and delete "// TODO".
-        ["Devices"] = "Устройства",
-        ["Each time the controller turns on, it vibrates and blinks. Needs GameSir Nexus installed."] = "При каждом включении геймпад вибрирует и мигает. Нужен установленный GameSir Nexus.",
         ["Joule color"] = "Цвет Joule",
         ["Off in this fork"] = "Отключено в этом форке",
         ["Pick a color"] = "Выбрать цвет",
         ["Pick a color from the screen"] = "Взять цвет с экрана",
-        ["Read the GameSir G7 Pro"] = "Читать GameSir G7 Pro",
         ["Save"] = "Сохранить",
         ["Save color"] = "Сохранить цвет",
         ["active"] = "активно",
-        ["controller channel not open yet"] = "канал геймпада ещё не открыт",
-        ["controller did not respond. Move it and refresh"] = "геймпад не ответил. Пошевелите его и обновите",
         ["inactive"] = "неактивно",
-        ["switching the receiver to the battery mode; the value shows up on its own"] = "приёмник переключается в режим батареи; значение появится само",
     };
 
     public static string Translate(string english)

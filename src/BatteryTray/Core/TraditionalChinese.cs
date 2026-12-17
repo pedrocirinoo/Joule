@@ -536,19 +536,13 @@ public static class TraditionalChinese
         ["✓ Copied"] = "✓ Copied", // TODO
 
         // New texts, still in English. Translate the right-hand side and delete "// TODO".
-        ["Devices"] = "裝置",
-        ["Each time the controller turns on, it vibrates and blinks. Needs GameSir Nexus installed."] = "每次控制器開機時都會震動並閃爍。需要安裝 GameSir Nexus。",
         ["Joule color"] = "Joule 顏色",
         ["Off in this fork"] = "此分支中已關閉",
         ["Pick a color"] = "選擇顏色",
         ["Pick a color from the screen"] = "從螢幕取色",
-        ["Read the GameSir G7 Pro"] = "讀取 GameSir G7 Pro",
         ["Save"] = "儲存",
         ["Save color"] = "儲存顏色",
         ["active"] = "使用中",
-        ["controller channel not open yet"] = "控制器通道尚未開啟",
-        ["controller did not respond. Move it and refresh"] = "控制器沒有回應。請移動它後重新整理",
         ["inactive"] = "未使用",
-        ["switching the receiver to the battery mode; the value shows up on its own"] = "正在將接收器切換到電池模式；數值會自動出現",
     };
 }

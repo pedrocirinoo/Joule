@@ -541,19 +541,13 @@ public static class Spanish
         ["the receiver didn’t answer; the request may not be permitted, the headset may be off, or Armoury Crate may be holding the channel"] = "the receiver didn’t answer; the request may not be permitted, the headset may be off, or Armoury Crate may be holding the channel", // TODO
 
         // New texts, still in English. Translate the right-hand side and delete "// TODO".
-        ["Devices"] = "Dispositivos",
-        ["Each time the controller turns on, it vibrates and blinks. Needs GameSir Nexus installed."] = "Cada vez que el mando se enciende, vibra y parpadea. Requiere GameSir Nexus instalado.",
         ["Joule color"] = "Color de Joule",
         ["Off in this fork"] = "Desactivado en este fork",
         ["Pick a color"] = "Elegir un color",
         ["Pick a color from the screen"] = "Tomar un color de la pantalla",
-        ["Read the GameSir G7 Pro"] = "Leer el GameSir G7 Pro",
         ["Save"] = "Guardar",
         ["Save color"] = "Guardar color",
         ["active"] = "activo",
-        ["controller channel not open yet"] = "el canal del mando aún no está abierto",
-        ["controller did not respond. Move it and refresh"] = "el mando no respondió. Muévelo y actualiza",
         ["inactive"] = "inactivo",
-        ["switching the receiver to the battery mode; the value shows up on its own"] = "cambiando el receptor al modo de batería; el valor aparece solo",
     };
 }
