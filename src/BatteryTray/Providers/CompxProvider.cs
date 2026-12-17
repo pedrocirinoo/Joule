@@ -249,7 +249,7 @@ public sealed class CompxProvider : IStandaloneProvider
     public bool Handles(ushort vid, ushort pid) => vid switch
     {
         VidAtk => Names.ContainsKey((vid, pid)),
-        VidCompx => true,
+        VidCompx => pid != AulaF75Provider.WirelessPid, // o receptor do AULA F75 e' do AulaF75Provider (auditoria, achado 3)
         VidPulsar => !PulsarOther.Contains(pid),
         VidDareu => pid is 0x1114 or 0x1117,
         VidGwolves or VidHitscan => Names.ContainsKey((vid, pid)),
@@ -274,7 +274,7 @@ public sealed class CompxProvider : IStandaloneProvider
             string? product = group.Select(c => c.Product).FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
             string name = Names.TryGetValue((vid, pid), out var n) ? n
                 : product is not null ? (product.Contains(Brand(vid), StringComparison.OrdinalIgnoreCase) ? product : $"{Brand(vid)} {product}")
-                : $"Mouse {Brand(vid)}";
+                : L.T($"Mouse {Brand(vid)}", $"Mouse {Brand(vid)}");
             BatteryReading reading;
             try { reading = Read(group.ToList()); }
             catch (Exception ex)

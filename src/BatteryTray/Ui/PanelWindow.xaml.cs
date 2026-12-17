@@ -370,6 +370,13 @@ public partial class PanelWindow : Window
     }
 
     /// <summary>O texto e o estado do botao de atualizacao, ditos pelo atualizador.</summary>
+    /// <summary>Fork pedrocirinoo: sem atualizacao automatica, a chave "Procurar atualizacao sozinho" nao faria nada.</summary>
+    public void HideAutoUpdate()
+    {
+        AutoUpdateRow.Visibility = Visibility.Collapsed;
+        AutoUpdateRule.Visibility = Visibility.Collapsed;
+    }
+
     public void SetUpdateStatus(string text, bool enabled)
     {
         UpdateText.Text = text;
@@ -416,15 +423,20 @@ public partial class PanelWindow : Window
             ListenOnlySwitch.IsChecked = _settings.ListenOnly;
             GameSirSwitch.IsChecked = _settings.GameSirG7Enabled;
             ThresholdSlider.Value = _settings.LowBatteryThreshold;
-            ThresholdValue.Text = $"{_settings.LowBatteryThreshold}%";
+            ThresholdValue.Text = L.Percent(_settings.LowBatteryThreshold);
             AutostartSwitch.IsChecked = Autostart.IsEnabled();
-            LanguageAuto.IsChecked = _settings.Language is not ("pt" or "en" or "fr" or "ru" or "zh-TW");
+            AutoUpdateSwitch.IsChecked = _settings.AutoUpdateCheck;
+            LanguageAuto.IsChecked = _settings.Language is not ("pt" or "en" or "es" or "fr" or "ru" or "zh-TW" or "tr");
             LanguagePt.IsChecked = _settings.Language == "pt";
             LanguageEn.IsChecked = _settings.Language == "en";
+            LanguageEs.IsChecked = _settings.Language == "es";
             LanguageFr.IsChecked = _settings.Language == "fr";
             LanguageRu.IsChecked = _settings.Language == "ru";
             LanguageZhTw.IsChecked = _settings.Language == "zh-TW";
+            LanguageTr.IsChecked = _settings.Language == "tr";
             LanguageRestart.Visibility = L.Resolve(_settings.Language) != L.Code ? Visibility.Visible : Visibility.Collapsed;
+            LanguageValue.Text = LanguageList.Children.OfType<System.Windows.Controls.RadioButton>().First(r => r.IsChecked == true).Content as string;
+            LanguageList.Visibility = Visibility.Collapsed; // escolheu (ou reabriu as Configuracoes): a lista fecha
 
             var requested = Theme.Parse(_settings.Appearance);
             AppearanceGlass.IsChecked = requested == Appearance.Glass;
@@ -441,7 +453,7 @@ public partial class PanelWindow : Window
                 : L.T("Precisa de “Efeitos de transparência” ligado no Windows", "Needs “Transparency effects” turned on in Windows");
             ColorsButton.Visibility = Theme.TransparencyEffects ? Visibility.Collapsed : Visibility.Visible;
             OpacitySlider.Value = _settings.GlassOpacity;
-            OpacityValue.Text = $"{_settings.GlassOpacity}%";
+            OpacityValue.Text = L.Percent(_settings.GlassOpacity);
 
             AppearanceNote.Text = requested != Theme.Current
                 ? L.T("“Efeitos de transparência” estão desligados no Windows, e o Sistema depende deles: usando Sólido.", "“Transparency effects” are off in Windows, and System depends on them: using Solid.")
@@ -528,12 +540,16 @@ public partial class PanelWindow : Window
         ColorsButton.Click += (_, _) => TrayController.OpenExternal("ms-settings:colors");
         ThresholdSlider.ValueChanged += (_, e) => Changed(() => _settings.LowBatteryThreshold = (int)Math.Round(e.NewValue));
         AutostartSwitch.Click += (_, _) => Changed(() => Autostart.Set(AutostartSwitch.IsChecked == true));
+        AutoUpdateSwitch.Click += (_, _) => Changed(() => _settings.AutoUpdateCheck = AutoUpdateSwitch.IsChecked == true);
         LanguageAuto.Checked += (_, _) => Changed(() => _settings.Language = "auto");
         LanguagePt.Checked += (_, _) => Changed(() => _settings.Language = "pt");
         LanguageEn.Checked += (_, _) => Changed(() => _settings.Language = "en");
+        LanguageEs.Checked += (_, _) => Changed(() => _settings.Language = "es");
         LanguageFr.Checked += (_, _) => Changed(() => _settings.Language = "fr");
         LanguageRu.Checked += (_, _) => Changed(() => _settings.Language = "ru");
         LanguageZhTw.Checked += (_, _) => Changed(() => _settings.Language = "zh-TW");
+        LanguageTr.Checked += (_, _) => Changed(() => _settings.Language = "tr");
+        LanguageButton.Click += (_, _) => LanguageList.Visibility = LanguageList.IsVisible ? Visibility.Collapsed : Visibility.Visible;
         RestartButton.Click += (_, _) => RestartRequested?.Invoke();
 
         void SetAppearance(Appearance a) => Changed(() =>
@@ -748,6 +764,8 @@ public sealed class RowItem
     public bool IsBand { get; }
     public bool IsCable { get; }
     public int Percent { get; }
+    public bool ShowPercentPrefix => L.PercentSignFirst;
+    public bool ShowPercentSuffix => !L.PercentSignFirst;
     public string BandLabel { get; }
     public GridLength FillWidth { get; }
     public GridLength RestWidth { get; }

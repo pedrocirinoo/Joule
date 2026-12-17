@@ -9,16 +9,21 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-FFC21F?labelColor=1D1B18" alt="Лицензия: AGPL-3.0"></a>
 </p>
 
-<p align="center"><a href="README.md"><img src="docs/images/bandeira-us.png" alt="" height="14"> English</a> · <a href="README.pt-BR.md"><img src="docs/images/bandeira-br.png" alt="" height="14"> Português</a> · <a href="README.fr.md"><img src="docs/images/bandeira-fr.png" alt="" height="14"> Français</a> · <img src="docs/images/bandeira-ru.png" alt="" height="14"> <strong>Русский</strong> · <a href="README.zh-TW.md"><img src="docs/images/bandeira-tw.png" alt="" height="14"> 繁體中文</a></p>
+<p align="center"><a href="README.md"><img src="docs/images/bandeira-us.png" alt="" height="14"> English</a> · <a href="README.pt-BR.md"><img src="docs/images/bandeira-br.png" alt="" height="14"> Português</a> · <a href="README.fr.md"><img src="docs/images/bandeira-fr.png" alt="" height="14"> Français</a> · <img src="docs/images/bandeira-ru.png" alt="" height="14"> <strong>Русский</strong> · <a href="README.zh-TW.md"><img src="docs/images/bandeira-tw.png" alt="" height="14"> 繁體中文</a> · <a href="README.es-MX.md"><img src="docs/images/bandeira-mx.png" alt="" height="14"> Español</a> · <a href="README.tr.md">Türkçe</a></p>
 
 > [!WARNING]
-> **Windows Defender and version 0.2.3.** Since November 20, 2026, Defender
-> flags the installer as `Trojan:Win32/Yomal!rfn` and quarantines it. The
-> release files are the same ones published on November 19, and the app rebuilt
-> from this code matches the released binary. Everything points to a false
-> alarm, and the file has been sent to Microsoft for review. If Defender caught
+> **Antivirus warnings.** Since November 20, 2026, Windows Defender
+> (`Trojan:Win32/Yomal!rfn`) and other antivirus programs flag Joule's
+> installer and quarantine it. What they flag is the small launcher that the
+> installer tool, [Velopack](https://github.com/velopack/velopack), places next
+> to the app; Defender does not flag the Joule app itself. The app rebuilt from
+> this code matches the released binary, and Joule is not digitally signed yet,
+> which makes alarms like this more likely. Everything points to a false alarm,
+> and it has been reported to Microsoft for review. If your antivirus caught
 > Joule, you can leave it in quarantine and wait: this notice will change when
-> Microsoft replies. Details on the [0.2.3 release page](https://github.com/DillanCidral/Joule/releases/tag/v0.2.3).
+> Microsoft replies.
+>
+> Code signing policy: [CODE-SIGNING.md](CODE-SIGNING.md).
 
 <p align="center">
   <a href="https://github.com/DillanCidral/Joule/releases/latest/download/JouleApp-win-Setup.exe"><img src="https://img.shields.io/badge/Скачать_для_Windows-FFC21F?style=for-the-badge" alt="Скачать для Windows" height="40"></a>
@@ -71,6 +76,7 @@ Joule — небольшое приложение для Windows 11, котор�
 | ATK 1K DONGLE-PAW | ресивер | ✅ проверено |
 | ATK Mercury I / M1 | ресивер | ✅ проверено |
 | Razer BlackShark V3 | ресивер | ✅ проверено |
+| ASUS ROG Pelta | ресивер | ✅ проверено |
 | Zaopin ZPW MAX (8K) | ресивер | ✅ проверено |
 | Ресивер AJAZZ 2.4G 8K | ресивер | ✅ проверено |
 | AULA F75 | кабель | ✅ проверено |
@@ -78,6 +84,7 @@ Joule — небольшое приложение для Windows 11, котор�
 | DualSense по Bluetooth, DualShock 4 | кабель, Bluetooth (при открытом Steam или похожей программе) | 🧪 ещё не проверено |
 | Геймпады Xbox | адаптер и кабель | ✅ проверено |
 | 8BitDo Ultimate 2C | кабель | ✅ проверено |
+| Switch Pro Controller | Bluetooth (при открытом Steam или похожей программе) | ✅ проверено |
 | Любое Bluetooth-устройство, заряд которого Windows уже показывает в разделе *Параметры → Bluetooth и устройства* | Bluetooth | ✅ проверено |
 | Мыши Logitech через LIGHTSPEED (PRO X 2 и другие) и Unifying (MX Master 2S), SteelSeries Arctis 1 и Arctis 7, VXE R1 Pro Max, VGN IO Aurora, AULA AU75, Razer Basilisk V3 Pro 35K, SteelSeries Arctis Nova 7 Gen 2, Lamzu Maya X, Dark Project Novus, HyperX Cloud Alpha 2 Wireless, AULA F75 (ресивер), Pulsar TenZ, SteelSeries Arctis Nova 3P/3X, Logitech G733, Redragon M916 PRO 4K | ресивер | ✅ подтверждено пользователями |
 | Logitech, Razer, SteelSeries, HyperX и Corsair: мыши, клавиатуры и гарнитуры | ресивер | 🧪 ещё не проверено |
@@ -153,6 +160,10 @@ dotnet run --project src/BatteryTray -- --demo
 
 ## Спасибо
 
+В версию 0.2.4 вошли код и переводы от [@Mex676767](https://github.com/Mex676767) (ASUS ROG Pelta),
+[@givlsy-cleon](https://github.com/givlsy-cleon) (Switch Pro Controller), [@max20211410](https://github.com/max20211410) (мексиканский испанский) и
+[@kutsaltotem](https://github.com/kutsaltotem) (турецкий).
+
 В версию 0.2.3 вошли код и переводы от [@DiogoLss](https://github.com/DiogoLss) (ATK 1K DONGLE-PAW и
 Mercury I / M1), [@BatuhanUyurca](https://github.com/BatuhanUyurca) (ATK A9 Ultra V2), [@Ali-Fani](https://github.com/Ali-Fani) (Attack Shark V6),
 [@mochi0820](https://github.com/mochi0820) (традиционный китайский), [@TukaLeHibou](https://github.com/TukaLeHibou) (вычитка французского) и [@wrldwideme](https://github.com/wrldwideme)
@@ -184,5 +195,5 @@ Joule бесплатный и имеет открытый исходный ко�
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Joule не связан с Logitech, Razer, SteelSeries, HyperX, Corsair, Sony,
-Microsoft, 8BitDo и другими упомянутыми здесь брендами. Все названия и товарные
+Microsoft, Nintendo, 8BitDo и другими упомянутыми здесь брендами. Все названия и товарные
 знаки принадлежат соответствующим правообладателям.

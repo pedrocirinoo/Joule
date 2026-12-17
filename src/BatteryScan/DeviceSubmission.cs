@@ -74,7 +74,7 @@ public static class DeviceSubmission
     public static (List<Found> Read, List<Found> Unknown) Summarize(ScanReport r)
     {
         var read = r.Providers.Where(p => p.Value != "--")
-            .Select(p => new Found(p.DisplayName, p.Value, true, p.HardwareId)).ToList();
+            .Select(p => new Found(p.DisplayName, DisplayValue(p.Value), true, p.HardwareId)).ToList();
         var readIds = r.Providers.Where(p => p.Value != "--").Select(p => p.HardwareId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var talked = (r.Capture?.Groups ?? new()).Where(g => g.Count > 0).Select(g => g.HardwareId).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -90,6 +90,14 @@ public static class DeviceSubmission
             .ToList();
         return (read, unknown);
     }
+
+    private static string DisplayValue(string value) => L.Code != "tr" ? value : value switch
+    {
+        "carregando" => L.T("carregando", "charging"),
+        "EMPTY" or "LOW" or "MEDIUM" or "FULL" => Known.LevelLabelPtBr(value),
+        _ when value.EndsWith('%') && int.TryParse(value.AsSpan(0, value.Length - 1), out int percent) => L.Percent(percent),
+        _ => value,
+    };
 
     /// <summary>Linha que separa o texto do JSON; o `--verificar` do JouleScan procura por ela.</summary>
     public const string JsonMark = " dados para o programa (JSON)";
@@ -274,16 +282,8 @@ public static class ScanPrivacy
     // 12 hex soltos: endereco Bluetooth dentro de ids (BTHLE\Dev_..., ..._a0b1c2d3e4f5). O '-' fora: ultimo bloco de GUID.
     private static readonly Regex BareAddress = new(@"(?<![0-9A-Fa-f\-])[0-9A-Fa-f]{12}(?![0-9A-Fa-f])", RegexOptions.Compiled);
     private static readonly Regex UserFolder = new(@"(?i)(\\Users\\)[^\\""\s]+", RegexOptions.Compiled);
-    // Nome de dono que o celular poe no fone: "Fones de Maria", "Maria's AirPods" (revisao de 2026-11-14).
-    private static readonly Regex OwnerName = new(@"\b(?:de|do|da|dos|das)\s+(?<n>\p{Lu}[\p{L}\-]+)|(?<n>\p{Lu}[\p{L}\-]+)['’]s\b", RegexOptions.Compiled);
-
-    /// <summary>Os nomes proprios que aparecem como dono em nomes de aparelho.</summary>
-    internal static IEnumerable<string> Owners(string? name) =>
-        name is null ? Array.Empty<string>() : OwnerName.Matches(name).Select(m => m.Groups["n"].Value).Where(n => n.Length >= 3 && !NotOwners.Contains(n));
-
-    // "Controle do Xbox" nao tem dono: marca e plataforma ficam.
-    private static readonly HashSet<string> NotOwners = new(StringComparer.OrdinalIgnoreCase)
-        { "Xbox", "Mac", "Apple", "Microsoft", "Windows", "PlayStation", "Logitech", "Razer", "Samsung", "Sony", "JBL", "Bluetooth", "Gaming" };
+    /// <summary>Os nomes proprios que aparecem como dono em nomes de aparelho ("Fones de Maria"); a regra mora no Log, que o app tambem usa.</summary>
+    internal static IEnumerable<string> Owners(string? name) => Log.Owners(name);
 
     /// <summary>Headset, viva-voz e fone ficam; celular, PC, caixa de som e carro saem.</summary>
     internal static bool IsPeripheral(uint cod)

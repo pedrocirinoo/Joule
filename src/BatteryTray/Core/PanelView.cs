@@ -195,7 +195,7 @@ public static class PanelView
     {
         string s = text.Trim();
         if (s.Length == 0) return s;
-        s = char.ToUpper(s[0]) + s[1..];
+        s = char.ToUpper(s[0], L.TextCulture) + s[1..];
         return s.EndsWith('.') ? s : s + ".";
     }
 }

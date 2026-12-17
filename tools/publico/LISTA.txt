@@ -9,5 +9,7 @@ tools/diag/
 tools/instalador/
 tools/publico/
 tools/release.ps1
+tools/signpath/
 .config/dotnet-tools.json
+.github/workflows/montar-main.yml
 .gitignore

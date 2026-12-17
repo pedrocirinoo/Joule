@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using BatteryTray.Core;
+using static BatteryTray.Interop.DeviceProperties;
 
 namespace BatteryTray.Interop;
 
@@ -48,31 +49,6 @@ public sealed class BluetoothBatteryDevice
 /// </summary>
 public static class BluetoothBatteryNodes
 {
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DevPropKey
-    {
-        public Guid Fmtid;
-        public uint Pid;
-
-        public DevPropKey(string guid, uint id)
-        {
-            Fmtid = new Guid(guid);
-            Pid = id;
-        }
-    }
-
-    private const int DIGCF_PRESENT = 0x02;
-    private const int DIGCF_ALLCLASSES = 0x04;
-
-    private const uint DEVPROP_TYPE_SBYTE = 0x02;
-    private const uint DEVPROP_TYPE_BYTE = 0x03;
-    private const uint DEVPROP_TYPE_UINT16 = 0x05;
-    private const uint DEVPROP_TYPE_INT32 = 0x06;
-    private const uint DEVPROP_TYPE_UINT32 = 0x07;
-    private const uint DEVPROP_TYPE_FILETIME = 0x10;
-    private const uint DEVPROP_TYPE_BOOLEAN = 0x11;
-    private const uint DEVPROP_TYPE_STRING = 0x12;
-
     /// <summary>DEVPKEY_Bluetooth_Battery: o percentual que o Windows ja conhece.</summary>
     private static readonly DevPropKey KeyBattery = new("104ea319-6ee2-4701-bd47-8ddbf425bbe5", 2);
 
@@ -84,23 +60,6 @@ public static class BluetoothBatteryNodes
     private static readonly DevPropKey KeyIsConnected = new("83da6326-97a6-4088-9453-a1923f573b29", 15);
     private static readonly DevPropKey KeyFriendlyName = new("a45c254e-df1c-4efd-8020-67d146a850e0", 14);
     private static readonly DevPropKey KeyDeviceDesc = new("a45c254e-df1c-4efd-8020-67d146a850e0", 2);
-
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "SetupDiGetClassDevsW")]
-    private static extern IntPtr SetupDiGetClassDevsAll(IntPtr classGuid, IntPtr enumerator, IntPtr parent, int flags);
-
-    [DllImport("setupapi.dll", SetLastError = true)]
-    private static extern bool SetupDiEnumDeviceInfo(IntPtr devInfo, int index, ref HidNative.SP_DEVINFO_DATA data);
-
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "SetupDiGetDeviceInstanceIdW")]
-    private static extern bool SetupDiGetDeviceInstanceId(IntPtr devInfo, ref HidNative.SP_DEVINFO_DATA data, StringBuilder id, int idSize, out int required);
-
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool SetupDiGetDevicePropertyW(
-        IntPtr devInfo, ref HidNative.SP_DEVINFO_DATA data, ref DevPropKey key,
-        out uint propertyType, byte[]? buffer, int bufferSize, out int requiredSize, uint flags);
-
-    [DllImport("setupapi.dll", SetLastError = true)]
-    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr devInfo);
 
     /// <summary>Um devnode Bluetooth cru, antes de casar filho com raiz.</summary>
     internal sealed record RawNode(
@@ -244,62 +203,4 @@ public static class BluetoothBatteryNodes
 
     private static string? FirstUseful(string? first, string? second, IEnumerable<string?> rest) =>
         new[] { first, second }.Concat(rest).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
-
-    private static string InstanceId(IntPtr set, ref HidNative.SP_DEVINFO_DATA info)
-    {
-        var sb = new StringBuilder(1024);
-        return SetupDiGetDeviceInstanceId(set, ref info, sb, sb.Capacity, out _) ? sb.ToString() : "";
-    }
-
-    private static (uint Type, byte[] Data)? ReadRaw(IntPtr set, ref HidNative.SP_DEVINFO_DATA info, DevPropKey key)
-    {
-        SetupDiGetDevicePropertyW(set, ref info, ref key, out _, null, 0, out int required, 0);
-        if (required <= 0) return null;
-
-        var buffer = new byte[required];
-        if (!SetupDiGetDevicePropertyW(set, ref info, ref key, out uint type, buffer, buffer.Length, out _, 0)) return null;
-        return (type, buffer);
-    }
-
-    private static string? ReadString(IntPtr set, ref HidNative.SP_DEVINFO_DATA info, DevPropKey key)
-    {
-        var raw = ReadRaw(set, ref info, key);
-        if (raw is null || raw.Value.Type != DEVPROP_TYPE_STRING) return null;
-
-        string s = Encoding.Unicode.GetString(raw.Value.Data).TrimEnd('\0').Trim();
-        return s.Length > 0 ? s : null;
-    }
-
-    private static int? ReadNumber(IntPtr set, ref HidNative.SP_DEVINFO_DATA info, DevPropKey key)
-    {
-        var raw = ReadRaw(set, ref info, key);
-        if (raw is null || raw.Value.Data.Length < 1) return null;
-
-        return raw.Value.Type switch
-        {
-            DEVPROP_TYPE_BYTE or DEVPROP_TYPE_SBYTE => raw.Value.Data[0],
-            DEVPROP_TYPE_UINT16 when raw.Value.Data.Length >= 2 => BitConverter.ToUInt16(raw.Value.Data),
-            DEVPROP_TYPE_UINT32 or DEVPROP_TYPE_INT32 when raw.Value.Data.Length >= 4 => BitConverter.ToInt32(raw.Value.Data),
-            _ => null,
-        };
-    }
-
-    private static bool? ReadBool(IntPtr set, ref HidNative.SP_DEVINFO_DATA info, DevPropKey key)
-    {
-        var raw = ReadRaw(set, ref info, key);
-        if (raw is null || raw.Value.Type != DEVPROP_TYPE_BOOLEAN || raw.Value.Data.Length < 1) return null;
-        return raw.Value.Data[0] != 0;
-    }
-
-    private static DateTime? ReadFileTime(IntPtr set, ref HidNative.SP_DEVINFO_DATA info, DevPropKey key)
-    {
-        var raw = ReadRaw(set, ref info, key);
-        if (raw is null || raw.Value.Type != DEVPROP_TYPE_FILETIME || raw.Value.Data.Length < 8) return null;
-
-        long ticks = BitConverter.ToInt64(raw.Value.Data);
-        if (ticks <= 0) return null;
-
-        try { return DateTime.FromFileTimeUtc(ticks); }
-        catch (ArgumentOutOfRangeException) { return null; }
-    }
 }

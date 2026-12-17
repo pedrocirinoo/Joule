@@ -358,7 +358,6 @@ public static class French
         ["no device answered; turn the device on and refresh"] = "aucun appareil n’a répondu ; allumez l’appareil et actualisez",
         ["no provider for this VID:PID"] = "modèle pas encore pris en charge",
         ["no valid report in 2 s"] = "aucun rapport valide en 2 s",
-        ["not connected right now"] = "non connecté pour l’instant",
         ["now"] = "à l’instant",
         ["off or far from the base; turn it on and refresh"] = "éteint ou loin de la base ; allumez-le et actualisez",
         ["older Logitech device (HID++ 1.0), not supported yet"] = "ancien appareil Logitech (HID++ 1.0), pas encore pris en charge",
@@ -496,5 +495,62 @@ public static class French
         ["unknown power state"] = "état d’alimentation inconnu",
         ["wired; the receiver did not report a trustworthy percentage"] = "filaire ; le récepteur n’a pas indiqué de pourcentage fiable",
         ["wired; this interface does not report a trustworthy percentage"] = "filaire ; cette interface n’indique pas de pourcentage fiable",
+
+        // Fork pedrocirinoo: textos do fork (traduzidos em 2026-12-17).
+        [" and "] = " and ", // TODO
+        ["A note about Windows Defender"] = "A note about Windows Defender", // TODO
+        ["Already in Joule; now someone checked them on their own PC."] = "Already in Joule; now someone checked them on their own PC.", // TODO
+        ["Anyone can check it on GitHub. The published version was rebuilt from it and matches the code."] = "Anyone can check it on GitHub. The published version was rebuilt from it and matches the code.", // TODO
+        ["Attack Shark mouse"] = "Attack Shark mouse", // TODO
+        ["Attack Shark mouse (2.4 GHz receiver)"] = "Attack Shark mouse (2.4 GHz receiver)", // TODO
+        ["Check for updates automatically"] = "Check for updates automatically", // TODO
+        ["Checks only Joule’s GitHub, when the app starts. When off, only when you ask in About."] = "Checks only Joule’s GitHub, when the app starts. When off, only when you ask in About.", // TODO
+        ["Improvements"] = "Improvements", // TODO
+        ["Languages"] = "Languages", // TODO
+        ["Learn more"] = "Learn more", // TODO
+        ["MCHOSE V9 PRO (dongle)"] = "MCHOSE V9 PRO (dongle)", // TODO
+        ["MCHOSE V9 PRO (headset)"] = "MCHOSE V9 PRO (headset)", // TODO
+        ["OK"] = "OK", // TODO
+        ["ROG Pelta receiver not present"] = "ROG Pelta receiver not present", // TODO
+        ["Some antivirus programs, including Windows Defender, are flagging Joule as a threat. It’s a false alarm, and we’ve found the cause."] = "Some antivirus programs, including Windows Defender, are flagging Joule as a threat. It’s a false alarm, and we’ve found the cause.", // TODO
+        ["The alert hits the launcher that the installer tool (Velopack, open source) creates to open Joule, not the app’s code."] = "The alert hits the launcher that the installer tool (Velopack, open source) creates to open Joule, not the app’s code.", // TODO
+        ["The cause"] = "The cause", // TODO
+        ["The code is open"] = "The code is open", // TODO
+        ["We sent the false alarm to Microsoft and the main antivirus vendors. We’re also working on a digital signature, which usually cuts down these alerts."] = "We sent the false alarm to Microsoft and the main antivirus vendors. We’re also working on a digital signature, which usually cuts down these alerts.", // TODO
+        ["We’ve reported it"] = "We’ve reported it", // TODO
+        ["XInput reports a disconnected battery"] = "XInput reports a disconnected battery", // TODO
+        ["Xbox 360 Controller"] = "Xbox 360 Controller", // TODO
+        ["Xbox Wireless Adapter"] = "Xbox Wireless Adapter", // TODO
+        ["Xbox Wireless Controller"] = "Xbox Wireless Controller", // TODO
+        ["alkaline"] = "alkaline", // TODO
+        ["battery layout could not be verified"] = "battery layout could not be verified", // TODO
+        ["capacity missing or out of range"] = "capacity missing or out of range", // TODO
+        ["couldn’t find the receiver’s 0xFF00 channel"] = "couldn’t find the receiver’s 0xFF00 channel", // TODO
+        ["critical"] = "critical", // TODO
+        ["headset did not respond or queries are disabled"] = "headset did not respond or queries are disabled", // TODO
+        ["headset version differs from 0007"] = "headset version differs from 0007", // TODO
+        ["mouse battery channel unavailable"] = "mouse battery channel unavailable", // TODO
+        ["mouse channel FF10/1 could not be identified"] = "mouse channel FF10/1 could not be identified", // TODO
+        ["mouse did not respond or queries are disabled. Wake the mouse and refresh"] = "mouse did not respond or queries are disabled. Wake the mouse and refresh", // TODO
+        ["over Bluetooth the controller only reports battery while another app (like Steam) is open; plug in the cable"] = "over Bluetooth the controller only reports battery while another app (like Steam) is open; plug in the cable", // TODO
+        ["requires one Mercury receiver 0005 with channel FF22/1"] = "requires one Mercury receiver 0005 with channel FF22/1", // TODO
+        ["the controller only reports battery while another app (like Steam) is open"] = "the controller only reports battery while another app (like Steam) is open", // TODO
+        ["the receiver didn’t answer; the request may not be permitted, the headset may be off, or Armoury Crate may be holding the channel"] = "the receiver didn’t answer; the request may not be permitted, the headset may be off, or Armoury Crate may be holding the channel", // TODO
+
+        // New texts, still in English. Translate the right-hand side and delete "// TODO".
+        ["Devices"] = "Appareils",
+        ["Each time the controller turns on, it vibrates and blinks. Needs GameSir Nexus installed."] = "À chaque allumage, la manette vibre et clignote. Nécessite GameSir Nexus installé.",
+        ["Joule color"] = "Couleur de Joule",
+        ["Off in this fork"] = "Désactivé dans ce fork",
+        ["Pick a color"] = "Choisir une couleur",
+        ["Pick a color from the screen"] = "Prendre une couleur à l'écran",
+        ["Read the GameSir G7 Pro"] = "Lire la GameSir G7 Pro",
+        ["Save"] = "Enregistrer",
+        ["Save color"] = "Enregistrer la couleur",
+        ["active"] = "actif",
+        ["controller channel not open yet"] = "canal de la manette pas encore ouvert",
+        ["controller did not respond. Move it and refresh"] = "la manette n'a pas répondu. Bougez-la et actualisez",
+        ["inactive"] = "inactif",
+        ["switching the receiver to the battery mode; the value shows up on its own"] = "passage du récepteur en mode batterie ; la valeur s'affichera d'elle-même",
     };
 }

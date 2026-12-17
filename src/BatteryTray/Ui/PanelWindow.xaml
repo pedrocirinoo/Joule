@@ -179,6 +179,33 @@
             </Setter>
         </Style>
 
+        <!-- Opcao de uma lista que abre no lugar (idioma, 2026-12-01): o check na cor de destaque marca a escolhida. -->
+        <Style x:Key="ListOption" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bg" ui:Motion.Hover="{DynamicResource Card.FillHover}" CornerRadius="4" Padding="10,7" Background="Transparent">
+                            <DockPanel>
+                                <Path x:Name="Check" DockPanel.Dock="Left" Width="14" Margin="0,0,8,0" Data="M0,4.5 L3,7.5 L9,1" Stroke="{DynamicResource Accent.Text}"
+                                      StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Visibility="Hidden" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SliderThumb" TargetType="Thumb">
             <Setter Property="Template">
                 <Setter.Value>
@@ -402,9 +429,12 @@
                     <!-- Valor: numero, faixa ou cabo. -->
                     <Grid Grid.Column="3" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="{Binding ValueOpacity}">
                         <StackPanel Orientation="Horizontal" Visibility="{Binding IsPercent, Converter={StaticResource Vis}}">
+                            <TextBlock Text="%" FontSize="13" FontWeight="SemiBold" Foreground="{Binding ValueBrush}" Margin="0,0,1,3"
+                                       VerticalAlignment="Bottom" Visibility="{Binding ShowPercentPrefix, Converter={StaticResource Vis}}" />
                             <TextBlock Text="{Binding Percent}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold"
                                        Typography.NumeralAlignment="Tabular" Foreground="{Binding ValueBrush}" VerticalAlignment="Bottom" />
-                            <TextBlock Text="%" FontSize="13" FontWeight="SemiBold" Foreground="{Binding ValueBrush}" Margin="1,0,0,3" VerticalAlignment="Bottom" />
+                            <TextBlock Text="%" FontSize="13" FontWeight="SemiBold" Foreground="{Binding ValueBrush}" Margin="1,0,0,3"
+                                       VerticalAlignment="Bottom" Visibility="{Binding ShowPercentSuffix, Converter={StaticResource Vis}}" />
                         </StackPanel>
                         <Border Visibility="{Binding IsBand, Converter={StaticResource Vis}}" CornerRadius="999" Padding="10,3"
                                 Background="{DynamicResource Tile.Fill}">
@@ -654,7 +684,58 @@
 
                 <ScrollViewer x:Name="SettingsScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="8,0,8,8">
-                        <TextBlock Style="{StaticResource GroupLabel}" Text="{ui:Tr 'Avisos', 'Notifications'}" />
+                        <TextBlock Style="{StaticResource GroupLabel}" Text="{ui:Tr 'Geral', 'General'}" />
+                        <Border Style="{StaticResource Group}">
+                            <StackPanel>
+                                <DockPanel Margin="14,12">
+                                    <ToggleButton x:Name="AutostartSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" />
+                                    <TextBlock Text="{ui:Tr 'Iniciar com o Windows', 'Start with Windows'}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Border Style="{StaticResource Rule}" />
+                                <!-- Procurar atualizacao sozinho (2026-12-01): o SignPath pede que o usuario possa desligar o que o app manda sem pedir. -->
+                                <!-- Fork pedrocirinoo: escondido (HideAutoUpdate), porque o fork nao procura atualizacao. -->
+                                <DockPanel x:Name="AutoUpdateRow" Margin="14,12">
+                                    <ToggleButton x:Name="AutoUpdateSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="{ui:Tr 'Procurar atualização sozinho', 'Check for updates automatically'}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{ui:Tr 'Procurar atualização sozinho', 'Check for updates automatically'}" />
+                                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="{ui:Tr 'Consulta só o GitHub do Joule, quando o app inicia. Desligado, só quando você pedir em Sobre.', 'Checks only Joule’s GitHub, when the app starts. When off, only when you ask in About.'}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border x:Name="AutoUpdateRule" Style="{StaticResource Rule}" />
+                                <!-- Idioma (2026-12-01, aprovado pelo Dillan): a grade de 8 virou uma linha com a lista que abre no lugar; cada lingua escrita nela mesma; vale ao reabrir. -->
+                                <StackPanel>
+                                    <Button x:Name="LanguageButton" Style="{StaticResource FlatRow}" Padding="14,12" AutomationProperties.Name="{ui:Tr 'Idioma', 'Language'}">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentTrack}" Padding="10,5" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="LanguageValue" FontSize="13" VerticalAlignment="Center" />
+                                                    <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource Text.Secondary}" StrokeThickness="1.5" Margin="8,1,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+                                            <TextBlock Text="{ui:Tr 'Idioma', 'Language'}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </Button>
+                                    <StackPanel x:Name="LanguageList" Margin="8,0,8,8" Visibility="Collapsed">
+                                        <RadioButton x:Name="LanguageAuto" GroupName="Language" Style="{StaticResource ListOption}" Content="{ui:Tr 'Do Windows', 'Windows'}" />
+                                        <RadioButton x:Name="LanguagePt" GroupName="Language" Style="{StaticResource ListOption}" Content="Português" />
+                                        <RadioButton x:Name="LanguageEn" GroupName="Language" Style="{StaticResource ListOption}" Content="English" />
+                                        <RadioButton x:Name="LanguageEs" GroupName="Language" Style="{StaticResource ListOption}" Content="Español" />
+                                        <RadioButton x:Name="LanguageFr" GroupName="Language" Style="{StaticResource ListOption}" Content="Français" />
+                                        <RadioButton x:Name="LanguageRu" GroupName="Language" Style="{StaticResource ListOption}" Content="Русский" />
+                                        <RadioButton x:Name="LanguageTr" GroupName="Language" Style="{StaticResource ListOption}" Content="Türkçe" />
+                                        <RadioButton x:Name="LanguageZhTw" GroupName="Language" Style="{StaticResource ListOption}" Content="繁體中文" />
+                                    </StackPanel>
+                                    <DockPanel x:Name="LanguageRestart" Margin="14,0,14,12" Visibility="Collapsed">
+                                        <Button x:Name="RestartButton" DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{ui:Tr 'Reabrir agora', 'Reopen now'}" />
+                                        </Button>
+                                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" Text="{ui:Tr 'Vale quando o Joule abrir de novo.', 'Takes effect when Joule opens again.'}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource GroupLabel}" Text="{ui:Tr 'Avisos', 'Notifications'}" Margin="8,16,0,6" />
                         <Border Style="{StaticResource Group}">
                             <StackPanel>
                                 <!-- Onde avisar (pagina aprovada em 2026-11-10): escolher mostra um exemplo na hora. -->
@@ -700,33 +781,72 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Style="{StaticResource GroupLabel}" Text="{ui:Tr 'Geral', 'General'}" Margin="8,16,0,6" />
+                        <TextBlock Style="{StaticResource GroupLabel}" Text="{ui:Tr 'Widget de borda', 'Edge widget'}" Margin="8,16,0,6" />
                         <Border Style="{StaticResource Group}">
                             <StackPanel>
                                 <DockPanel Margin="14,12">
-                                    <ToggleButton x:Name="AutostartSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" />
-                                    <TextBlock Text="{ui:Tr 'Iniciar com o Windows', 'Start with Windows'}" VerticalAlignment="Center" />
+                                    <ToggleButton x:Name="WidgetSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{ui:Tr 'Mostrar widget', 'Show widget'}" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Arraste o widget para qualquer borda, em qualquer tela', 'Drag the widget to any edge, on any screen'}" />
+                                    </StackPanel>
                                 </DockPanel>
                                 <Border Style="{StaticResource Rule}" />
-                                <!-- Idioma (2026-11-12): cada lingua escrita nela mesma; vale ao reabrir. -->
-                                <StackPanel Margin="14,12">
-                                    <TextBlock Text="{ui:Tr 'Idioma', 'Language'}" />
-                                    <Border Style="{StaticResource SegmentTrack}" Margin="0,10,0,0">
-                                        <UniformGrid Columns="3">
-                                            <RadioButton x:Name="LanguageAuto" GroupName="Language" Style="{StaticResource Segment}" Padding="4,6" Content="{ui:Tr 'Do Windows', 'Windows'}" />
-                                            <RadioButton x:Name="LanguagePt" GroupName="Language" Style="{StaticResource Segment}" Padding="4,6" Content="Português" />
-                                            <RadioButton x:Name="LanguageEn" GroupName="Language" Style="{StaticResource Segment}" Padding="4,6" Content="English" />
-                                            <RadioButton x:Name="LanguageFr" GroupName="Language" Style="{StaticResource Segment}" Padding="4,6" Content="Français" />
-                                            <RadioButton x:Name="LanguageRu" GroupName="Language" Style="{StaticResource Segment}" Padding="4,6" Content="Русский" />
-                                            <RadioButton x:Name="LanguageZhTw" GroupName="Language" Style="{StaticResource Segment}" Padding="4,6" Content="繁體中文" />
-                                        </UniformGrid>
+                                <DockPanel Margin="14,10">
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource SegmentTrack}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="SideLeft" GroupName="Side" Style="{StaticResource Segment}" Padding="12,5" Content="{ui:Tr 'Esquerda', 'Left'}" />
+                                            <RadioButton x:Name="SideRight" GroupName="Side" Style="{StaticResource Segment}" Padding="12,5" Content="{ui:Tr 'Direita', 'Right'}" />
+                                        </StackPanel>
                                     </Border>
-                                    <DockPanel x:Name="LanguageRestart" Margin="0,10,0,0" Visibility="Collapsed">
-                                        <Button x:Name="RestartButton" DockPanel.Dock="Right" Style="{StaticResource OutlineButton}" Margin="10,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{ui:Tr 'Reabrir agora', 'Reopen now'}" />
-                                        </Button>
-                                        <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" Text="{ui:Tr 'Vale quando o Joule abrir de novo.', 'Takes effect when Joule opens again.'}" />
+                                    <TextBlock Text="{ui:Tr 'Lado', 'Side'}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <Border Style="{StaticResource Rule}" />
+                                <DockPanel Margin="14,10">
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource SegmentTrack}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="ShowAlways" GroupName="Show" Style="{StaticResource Segment}" Padding="10,5" Content="{ui:Tr 'Sempre', 'Always'}" />
+                                            <RadioButton x:Name="ShowAutoHide" GroupName="Show" Style="{StaticResource Segment}" Padding="10,5" Content="{ui:Tr 'Esconder sozinho', 'Auto-hide'}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="{ui:Tr 'Exibição', 'Display'}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <!-- Fork: a alca segue sempre a cor do Joule; a escolha propria saiu. -->
+                                <StackPanel x:Name="HandleColorBlock" Margin="14,10,14,10" Visibility="Collapsed">
+                                    <DockPanel>
+                                        <TextBlock x:Name="HandleColorName" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{ui:Tr 'Cor da alça', 'Handle color'}" />
                                     </DockPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="-6,6,0,0">
+                                        <RadioButton x:Name="HandleJoule" GroupName="Handle" Style="{StaticResource Swatch}" Background="{DynamicResource Accent}" ToolTip="{ui:Tr 'Joule (padrão)', 'Joule (default)'}" AutomationProperties.Name="{ui:Tr 'Joule (padrão)', 'Joule (default)'}" />
+                                        <RadioButton x:Name="HandleWindows" GroupName="Handle" Style="{StaticResource Swatch}" Background="{DynamicResource Accent.Windows}" ToolTip="{ui:Tr 'Tema do Windows', 'Windows theme'}" AutomationProperties.Name="{ui:Tr 'Tema do Windows', 'Windows theme'}" />
+                                        <RadioButton x:Name="HandleWhite" GroupName="Handle" Style="{StaticResource Swatch}" Background="#FFFFFF" ToolTip="{ui:Tr 'Branco', 'White'}" AutomationProperties.Name="{ui:Tr 'Branco', 'White'}" />
+                                        <RadioButton x:Name="HandleNeutral" GroupName="Handle" Style="{StaticResource Swatch}" Background="#8A8A8A" ToolTip="{ui:Tr 'Neutro', 'Neutral'}" AutomationProperties.Name="{ui:Tr 'Neutro', 'Neutral'}" />
+                                        <RadioButton x:Name="HandleCustom" GroupName="Handle" Style="{StaticResource Swatch}" ToolTip="{ui:Tr 'Cor própria', 'Custom color'}" AutomationProperties.Name="{ui:Tr 'Cor própria', 'Custom color'}">
+                                            <RadioButton.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#FF5C5C" Offset="0" />
+                                                    <GradientStop Color="#FFD23F" Offset="0.3" />
+                                                    <GradientStop Color="#6EE7A0" Offset="0.5" />
+                                                    <GradientStop Color="#4CC2FF" Offset="0.75" />
+                                                    <GradientStop Color="#C084FC" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </RadioButton.Background>
+                                        </RadioButton>
+                                    </StackPanel>
+                                    <!-- Cores da "Cor propria": o valor salvo e' o proprio #RRGGBB. -->
+                                    <StackPanel x:Name="HandlePalette" Orientation="Horizontal" Margin="-5,2,0,0">
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#FF5C5C" AutomationProperties.Name="{ui:Tr 'Vermelho', 'Red'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#FF8A3D" AutomationProperties.Name="{ui:Tr 'Laranja', 'Orange'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#FFD23F" AutomationProperties.Name="{ui:Tr 'Amarelo', 'Yellow'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#6EE7A0" AutomationProperties.Name="{ui:Tr 'Verde', 'Green'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#2DD4BF" AutomationProperties.Name="{ui:Tr 'Verde-água', 'Teal'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#4CC2FF" AutomationProperties.Name="{ui:Tr 'Azul', 'Blue'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#7C8CFF" AutomationProperties.Name="{ui:Tr 'Anil', 'Indigo'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#C084FC" AutomationProperties.Name="{ui:Tr 'Violeta', 'Violet'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#F472B6" AutomationProperties.Name="{ui:Tr 'Rosa', 'Pink'}" />
+                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#E6E6E6" AutomationProperties.Name="{ui:Tr 'Cinza claro', 'Light gray'}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -800,76 +920,6 @@
                                 </DockPanel>
                             </Border>
                         </StackPanel>
-
-                        <TextBlock Style="{StaticResource GroupLabel}" Text="{ui:Tr 'Widget de borda', 'Edge widget'}" Margin="8,16,0,6" />
-                        <Border Style="{StaticResource Group}">
-                            <StackPanel>
-                                <DockPanel Margin="14,12">
-                                    <ToggleButton x:Name="WidgetSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" />
-                                    <StackPanel>
-                                        <TextBlock Text="{ui:Tr 'Mostrar widget', 'Show widget'}" />
-                                        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Arraste o widget para qualquer borda, em qualquer tela', 'Drag the widget to any edge, on any screen'}" />
-                                    </StackPanel>
-                                </DockPanel>
-                                <Border Style="{StaticResource Rule}" />
-                                <DockPanel Margin="14,10">
-                                    <Border DockPanel.Dock="Right" Style="{StaticResource SegmentTrack}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="SideLeft" GroupName="Side" Style="{StaticResource Segment}" Padding="12,5" Content="{ui:Tr 'Esquerda', 'Left'}" />
-                                            <RadioButton x:Name="SideRight" GroupName="Side" Style="{StaticResource Segment}" Padding="12,5" Content="{ui:Tr 'Direita', 'Right'}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <TextBlock Text="{ui:Tr 'Lado', 'Side'}" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <Border Style="{StaticResource Rule}" />
-                                <DockPanel Margin="14,10">
-                                    <Border DockPanel.Dock="Right" Style="{StaticResource SegmentTrack}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="ShowAlways" GroupName="Show" Style="{StaticResource Segment}" Padding="10,5" Content="{ui:Tr 'Sempre', 'Always'}" />
-                                            <RadioButton x:Name="ShowAutoHide" GroupName="Show" Style="{StaticResource Segment}" Padding="10,5" Content="{ui:Tr 'Esconder sozinho', 'Auto-hide'}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <TextBlock Text="{ui:Tr 'Exibição', 'Display'}" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <!-- Fork: a alca segue sempre a cor do Joule; a escolha propria saiu. -->
-                                <StackPanel x:Name="HandleColorBlock" Margin="14,10,14,10" Visibility="Collapsed">
-                                    <DockPanel>
-                                        <TextBlock x:Name="HandleColorName" DockPanel.Dock="Right" Style="{StaticResource Caption}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{ui:Tr 'Cor da alça', 'Handle color'}" />
-                                    </DockPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="-6,6,0,0">
-                                        <RadioButton x:Name="HandleJoule" GroupName="Handle" Style="{StaticResource Swatch}" Background="{DynamicResource Accent}" ToolTip="{ui:Tr 'Joule (padrão)', 'Joule (default)'}" AutomationProperties.Name="{ui:Tr 'Joule (padrão)', 'Joule (default)'}" />
-                                        <RadioButton x:Name="HandleWindows" GroupName="Handle" Style="{StaticResource Swatch}" Background="{DynamicResource Accent.Windows}" ToolTip="{ui:Tr 'Tema do Windows', 'Windows theme'}" AutomationProperties.Name="{ui:Tr 'Tema do Windows', 'Windows theme'}" />
-                                        <RadioButton x:Name="HandleWhite" GroupName="Handle" Style="{StaticResource Swatch}" Background="#FFFFFF" ToolTip="{ui:Tr 'Branco', 'White'}" AutomationProperties.Name="{ui:Tr 'Branco', 'White'}" />
-                                        <RadioButton x:Name="HandleNeutral" GroupName="Handle" Style="{StaticResource Swatch}" Background="#8A8A8A" ToolTip="{ui:Tr 'Neutro', 'Neutral'}" AutomationProperties.Name="{ui:Tr 'Neutro', 'Neutral'}" />
-                                        <RadioButton x:Name="HandleCustom" GroupName="Handle" Style="{StaticResource Swatch}" ToolTip="{ui:Tr 'Cor própria', 'Custom color'}" AutomationProperties.Name="{ui:Tr 'Cor própria', 'Custom color'}">
-                                            <RadioButton.Background>
-                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                    <GradientStop Color="#FF5C5C" Offset="0" />
-                                                    <GradientStop Color="#FFD23F" Offset="0.3" />
-                                                    <GradientStop Color="#6EE7A0" Offset="0.5" />
-                                                    <GradientStop Color="#4CC2FF" Offset="0.75" />
-                                                    <GradientStop Color="#C084FC" Offset="1" />
-                                                </LinearGradientBrush>
-                                            </RadioButton.Background>
-                                        </RadioButton>
-                                    </StackPanel>
-                                    <!-- Cores da "Cor propria": o valor salvo e' o proprio #RRGGBB. -->
-                                    <StackPanel x:Name="HandlePalette" Orientation="Horizontal" Margin="-5,2,0,0">
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#FF5C5C" AutomationProperties.Name="{ui:Tr 'Vermelho', 'Red'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#FF8A3D" AutomationProperties.Name="{ui:Tr 'Laranja', 'Orange'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#FFD23F" AutomationProperties.Name="{ui:Tr 'Amarelo', 'Yellow'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#6EE7A0" AutomationProperties.Name="{ui:Tr 'Verde', 'Green'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#2DD4BF" AutomationProperties.Name="{ui:Tr 'Verde-água', 'Teal'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#4CC2FF" AutomationProperties.Name="{ui:Tr 'Azul', 'Blue'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#7C8CFF" AutomationProperties.Name="{ui:Tr 'Anil', 'Indigo'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#C084FC" AutomationProperties.Name="{ui:Tr 'Violeta', 'Violet'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#F472B6" AutomationProperties.Name="{ui:Tr 'Rosa', 'Pink'}" />
-                                        <RadioButton GroupName="HandlePalette" Style="{StaticResource Swatch}" Width="31" Height="31" Background="#E6E6E6" AutomationProperties.Name="{ui:Tr 'Cinza claro', 'Light gray'}" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
 
                         <!-- Camada de seguranca (mostra aprovada em 2026-11-12): corta toda pergunta ao aparelho. -->
                         <TextBlock Style="{StaticResource GroupLabel}" Text="{ui:Tr 'Leitura', 'Reading'}" Margin="8,16,0,6" />

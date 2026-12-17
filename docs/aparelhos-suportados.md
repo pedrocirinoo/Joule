@@ -24,6 +24,7 @@ quer dizer que cada consulta do protocolo é enviada uma vez por leitura (veja o
 | DualSense (PS5) | cabo; Bluetooth ainda não testado | escuta | Por Bluetooth o controle só informa a bateria depois que um programa como a Steam escreve nele; o Joule só lê o que ele já manda |
 | DualShock 4 (PS4) | cabo e Bluetooth, ainda não testado | escuta | Igual ao DualSense no Bluetooth |
 | Controles Xbox | adaptador, cabo | XInput | Faixa (baixa / média / cheia) pelo adaptador; "no cabo" quando plugado |
+| Switch Pro Controller (`057E:2009`) | Bluetooth; cabo ainda não testado | escuta | Faixa (vazia / baixa / média / cheia) e carregando. Como o DualSense no Bluetooth, só informa a bateria depois que um programa como a Steam liga o relatório completo; o Joule só lê o que ele já manda |
 | 8BitDo Ultimate 2C | cabo | XInput | Só "no cabo", sem percentual. Pelo dongle ele informa um valor falso, que o Joule descarta |
 | Qualquer aparelho Bluetooth | Bluetooth | lê o Windows | O mesmo número de *Configurações > Bluetooth*. Nada vai pelo rádio |
 | Zaopin ZPW MAX (8K) | receptor `3554:F527` | pergunta | Percentual confirmado no aparelho real |
@@ -33,6 +34,7 @@ quer dizer que cada consulta do protocolo é enviada uma vez por leitura (veja o
 | ATK A9 Ultra V2 | receptor 8K NANO `373B:11FE` | pergunta | Percentual confirmado no aparelho real. Mouse dormindo não responde; mexa nele e a próxima leitura pega |
 | ATK 1K DONGLE-PAW (`373B:10F0`) | dongle | pergunta | Uma consulta de bateria por leitura, independente do ATK HUB. O receptor pode indicar carregamento mesmo sem cabo |
 | ATK Mercury I / M1 (`373B:107C`) | dongle | pergunta | Receptor `0005`, fone `0007`. Três consultas conferem versão, estrutura e percentual. Estado de carregamento pendente |
+| ASUS ROG Pelta | receptor 2.4 GHz `0B05:1B84` | pergunta, depois escuta | Pergunta nível e carregamento uma vez por leitura; entre leituras escuta o nível que o fone manda sozinho (ao vivo). O carregamento atualiza na hora pelo aviso que o fone manda ao plugar ou tirar o cabo. Confirmado no aparelho real. Feche o Armoury Crate, que usa o mesmo canal |
 
 ### Leitura dos aparelhos ATK conferidos
 
@@ -92,6 +94,7 @@ uma captura mostrando o Joule lendo no próprio PC (novembro de 2026).
 | HyperX | Cloud II Wireless, Cloud Alpha Wireless, Cloud Alpha 2 Wireless, Cloud Flight; Pulsefire Dart | pergunta |
 | Corsair | 22 mouses e teclados pelo dongle Slipstream; Void, Void Wireless V2, HS80 Max, Virtuoso Max, Virtuoso XT / SE | pergunta (só leitura) |
 | Attack Shark | X6, X11, X11 SE, Delux M600 Pro no mesmo receptor do R1 | escuta |
+| M900 Pro 8K | receptor 8K `1D57:FA65`, as mesmas mensagens do receptor da Attack Shark | escuta |
 | Attack Shark | R2 (receptor GearHub-V5), R5 Ultra, R6, R8 | pergunta |
 | ATK, VXE, VGN, Pulsar, Dareu, Hitscan | protocolo do "relatório 8" dos chips Compx/Beken (192 modelos ATK) | pergunta |
 | AULA | F75 (receptor `3554:FA09`) | pergunta só a bateria pelo receptor |

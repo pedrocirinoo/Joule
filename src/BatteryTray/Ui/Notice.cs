@@ -46,6 +46,6 @@ public sealed record Notice(string Key, string Name, DeviceKind Kind, NoticeKind
         NoticeKind.Consent => (L.T($"{Name} conectado", $"{Name} connected"), L.T("O Joule precisa de permissão para ler a bateria deste aparelho. Clique para abrir o painel.", "Joule needs permission to read this device’s battery. Click to open the panel.")),
         _ when Value is null => (L.T($"{Name} conectado", $"{Name} connected"), L.T("Sem dado de bateria.", "No battery data.")),
         _ when Low => (L.T($"{Name} conectado", $"{Name} connected"), L.T($"Bateria baixa: {Value}", $"Low battery: {Value}")),
-        _ => (L.T($"{Name} conectado", $"{Name} connected"), $"Bateria: {Value}"),
+        _ => (L.T($"{Name} conectado", $"{Name} connected"), L.T($"Bateria: {Value}", $"Battery: {Value}")),
     };
 }

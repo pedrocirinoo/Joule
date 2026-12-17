@@ -9,6 +9,8 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Settings.cs pula a parte da tela (Ui.Theme, WPF), que o diag nao compila. -->
+    <DefineConstants>$(DefineConstants);JOULE_SEM_TELA</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -24,6 +26,7 @@
     <Compile Include="SelfTest.cs" />
     <Compile Include="AtkSelfTest.cs" />
     <Compile Include="FeatureProbe.cs" />
+    <Compile Include="Traducoes.cs" />
     <Compile Include="..\..\src\BatteryTray\Core\**\*.cs" />
     <Compile Include="..\..\src\BatteryTray\Interop\**\*.cs" />
     <Compile Include="..\..\src\BatteryTray\Providers\**\*.cs" />

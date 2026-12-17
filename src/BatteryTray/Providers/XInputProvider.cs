@@ -70,8 +70,10 @@ public sealed class XInputProvider : IStandaloneProvider
                 usedKeys.Add(key);
             }
 
+            string typeName = XInputNative.SubTypeName(subType);
+            typeName = L.T(typeName, typeName);
             string display = Known.Name(vid, pid)
-                             ?? $"{XInputNative.SubTypeName(subType)} (slot {slot + 1})";
+                             ?? L.T($"{typeName} (slot {slot + 1})", $"{typeName} (slot {slot + 1})");
 
             var reading = ReadSlot(slot, vid, pid, idleDongle);
             found.Add(new DeviceEntry
@@ -124,7 +126,7 @@ public sealed class XInputProvider : IStandaloneProvider
             case XInputNative.BATTERY_TYPE_DISCONNECTED:
                 if (xboxCable)
                     return BatteryReading.Charging(L.T("o XInput nao informa o nivel no cabo", "XInput doesn’t report the level when wired"));
-                return BatteryReading.NoData("XInput reporta bateria desconectada");
+                return BatteryReading.NoData(L.T("XInput reporta bateria desconectada", "XInput reports a disconnected battery"));
 
             case XInputNative.BATTERY_TYPE_ALKALINE:
             case XInputNative.BATTERY_TYPE_NIMH:
@@ -137,9 +139,9 @@ public sealed class XInputProvider : IStandaloneProvider
                     _ => "",
                 };
                 if (level.Length == 0)
-                    return BatteryReading.NoData($"nivel desconhecido 0x{batteryLevel:X2}");
+                    return BatteryReading.NoData(L.T($"nivel desconhecido 0x{batteryLevel:X2}", $"unknown level 0x{batteryLevel:X2}"));
 
-                string kind = batteryType == XInputNative.BATTERY_TYPE_ALKALINE ? "alcalina" : "NiMH";
+                string kind = batteryType == XInputNative.BATTERY_TYPE_ALKALINE ? L.T("alcalina", "alkaline") : "NiMH";
                 return BatteryReading.Coarse(level, L.T($"{kind}, XInput so da 4 faixas", $"{kind}, XInput only gives 4 bands"));
 
             default:

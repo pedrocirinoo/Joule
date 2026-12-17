@@ -29,12 +29,12 @@ public static class Demo
         if (variant == "sem-bateria")
         {
             list.Add(Other("HyperX Alloy FPS", DeviceKind.Keyboard, L.T("Teclado com fio, sem bateria.", "Wired keyboard, no battery.")));
-            list.Add(Dev("Mouse Attack Shark", DeviceKind.Mouse, "Dongle", BatteryReading.NoData(L.T("mouse parado não transmite; mexa nele e atualize", "an idle mouse doesn’t transmit; move it and refresh"))));
+            list.Add(Dev(L.T("Mouse Attack Shark", "Attack Shark mouse"), DeviceKind.Mouse, "Dongle", BatteryReading.NoData(L.T("mouse parado não transmite; mexa nele e atualize", "an idle mouse doesn’t transmit; move it and refresh"))));
             return new RefreshResult { Devices = list };
         }
 
         list.Add(Dev("MCHOSE V9 PRO", DeviceKind.Headset, "Bluetooth", BatteryReading.Percentage(80), live: true));
-        list.Add(Dev("Mouse Attack Shark", DeviceKind.Mouse, "Dongle", BatteryReading.Percentage(variant == "alerta" ? 15 : 90), live: true));
+        list.Add(Dev(L.T("Mouse Attack Shark", "Attack Shark mouse"), DeviceKind.Mouse, "Dongle", BatteryReading.Percentage(variant == "alerta" ? 15 : 90), live: true));
         list.Add(Dev("Rapoo MT760 Mini", DeviceKind.Mouse, "Dongle",
             BatteryReading.Percentage(94, L.T("software da Rapoo fechado", "Rapoo software closed"), observedUtc: now.AddHours(-2))));
         list.Add(Dev("Moondrop Space Travel", DeviceKind.Headset, "Bluetooth", BatteryReading.Percentage(100), live: true));
@@ -48,7 +48,7 @@ public static class Demo
         list.Add(Other("HyperX Alloy FPS", DeviceKind.Keyboard, L.T("Teclado com fio, sem bateria.", "Wired keyboard, no battery.")));
         list.Add(Other("Dell Wireless Keyboard", DeviceKind.Keyboard,
             L.T("Sem caminho de bateria por este receptor: o teclado só responde depois de um comando, e o app não envia comandos.", "No battery path through this receiver: the keyboard only answers after a command, and the app sends no commands.")));
-        list.Add(Other("MCHOSE V9 PRO (dongle)", DeviceKind.Headset,
+        list.Add(Other(L.T("MCHOSE V9 PRO (dongle)", "MCHOSE V9 PRO (dongle)"), DeviceKind.Headset,
             L.T("Pelo dongle não há bateria; a leitura vem pelo Bluetooth, na lista acima.", "No battery through the dongle; the reading comes over Bluetooth, in the list above.")));
 
         return new RefreshResult { Devices = list };

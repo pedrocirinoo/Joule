@@ -5,7 +5,7 @@ namespace BatteryTray.Scan;
 
 /// <summary>
 /// P/Invokes usados so pelo coletor. Todos SOMENTE LEITURA:
-///  - setupapi: enumerar devnodes e ler propriedades (nao escreve nenhuma);
+///  - setupapi (devnodes): fica em Interop/DeviceProperties.cs, a mesma do app;
 ///  - hid: ler o descritor que o Windows ja tem carregado (preparsed data);
 ///  - bthprops: listar radios e dispositivos JA pareados. A busca por
 ///    dispositivos novos (inquiry) fica DESLIGADA de proposito: inquiry e'
@@ -14,74 +14,7 @@ namespace BatteryTray.Scan;
 /// </summary>
 internal static class ScanNative
 {
-    // ---------------- setupapi ----------------
-
-    internal const int DIGCF_PRESENT = 0x02;
-    internal const int DIGCF_ALLCLASSES = 0x04;
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct SP_DEVINFO_DATA
-    {
-        public int cbSize;
-        public Guid ClassGuid;
-        public int DevInst;
-        public IntPtr Reserved;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct DEVPROPKEY
-    {
-        public Guid fmtid;
-        public uint pid;
-
-        public DEVPROPKEY(string guid, uint id)
-        {
-            fmtid = new Guid(guid);
-            pid = id;
-        }
-
-        public override string ToString() => "{" + fmtid.ToString().ToUpperInvariant() + "}," + pid;
-    }
-
-    // Tipos DEVPROP (devpropdef.h).
-    internal const uint DEVPROP_TYPE_EMPTY = 0x00;
-    internal const uint DEVPROP_TYPE_NULL = 0x01;
-    internal const uint DEVPROP_TYPE_SBYTE = 0x02;
-    internal const uint DEVPROP_TYPE_BYTE = 0x03;
-    internal const uint DEVPROP_TYPE_INT16 = 0x04;
-    internal const uint DEVPROP_TYPE_UINT16 = 0x05;
-    internal const uint DEVPROP_TYPE_INT32 = 0x06;
-    internal const uint DEVPROP_TYPE_UINT32 = 0x07;
-    internal const uint DEVPROP_TYPE_INT64 = 0x08;
-    internal const uint DEVPROP_TYPE_UINT64 = 0x09;
-    internal const uint DEVPROP_TYPE_GUID = 0x0D;
-    internal const uint DEVPROP_TYPE_FILETIME = 0x10;
-    internal const uint DEVPROP_TYPE_BOOLEAN = 0x11;
-    internal const uint DEVPROP_TYPE_STRING = 0x12;
-    internal const uint DEVPROP_TYPE_STRING_LIST = 0x2012;
-    internal const uint DEVPROP_TYPE_BINARY = 0x1003;
-
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "SetupDiGetClassDevsW")]
-    internal static extern IntPtr SetupDiGetClassDevs(IntPtr classGuid, IntPtr enumerator, IntPtr hwndParent, int flags);
-
-    [DllImport("setupapi.dll", SetLastError = true)]
-    internal static extern bool SetupDiEnumDeviceInfo(IntPtr devInfo, int index, ref SP_DEVINFO_DATA data);
-
-    [DllImport("setupapi.dll", SetLastError = true)]
-    internal static extern bool SetupDiDestroyDeviceInfoList(IntPtr devInfo);
-
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "SetupDiGetDeviceInstanceIdW")]
-    internal static extern bool SetupDiGetDeviceInstanceId(IntPtr devInfo, ref SP_DEVINFO_DATA data, StringBuilder buffer, int bufferLen, out int required);
-
-    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    internal static extern bool SetupDiGetDevicePropertyW(
-        IntPtr devInfo, ref SP_DEVINFO_DATA data, ref DEVPROPKEY key,
-        out uint propertyType, byte[]? buffer, int bufferSize, out int requiredSize, uint flags);
-
-    [DllImport("setupapi.dll", SetLastError = true)]
-    internal static extern bool SetupDiGetDevicePropertyKeys(
-        IntPtr devInfo, ref SP_DEVINFO_DATA data,
-        [Out] DEVPROPKEY[]? keys, int keyArraySize, out int requiredKeys, uint flags);
+    // setupapi (devnodes): em Interop/DeviceProperties.cs, a mesma copia do app (2026-11-24).
 
     // ---------------- hid: caps do descritor ----------------
 

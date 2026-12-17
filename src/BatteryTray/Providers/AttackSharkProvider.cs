@@ -34,6 +34,8 @@ public sealed class AttackSharkProvider : IBatteryProvider, IPassiveListenerProv
 {
     private const ushort Vid = 0x1D57;
     private const ushort PidDongle = 0xFA60;
+    /// <summary>Receptor 8K, mesmo relatorio 03 &lt;modelo&gt; 40 (#157 e #64, 2026-11-24; nao esta no OpenMouse). Nao testado.</summary>
+    private const ushort PidDongle8K = 0xFA65;
     private const ushort PidCable = 0xFA61;
     private const ushort PidCableX11 = 0xFA55;
 
@@ -46,6 +48,7 @@ public sealed class AttackSharkProvider : IBatteryProvider, IPassiveListenerProv
         [0x07] = ("Attack Shark X11 SE", false),
         [0x20] = ("Delux M600 Pro", false),
         [0x24] = ("Attack Shark V6", false), // visto aqui so em 100% (03 24 41 01 64), em % direto
+        [0x30] = ("M900 Pro 8K", false), // receptor FA65: 03 30 40 01 53 com 83% informado (#157) e n = 93 (#64); n > 10, entao e' % direto
     };
 
     private const byte ModelV6 = 0x24;
@@ -58,7 +61,7 @@ public sealed class AttackSharkProvider : IBatteryProvider, IPassiveListenerProv
 
     private readonly PassiveReportListener _listener = new(
         "AttackShark",
-        c => c.Vid == Vid && c.Pid == PidDongle && c.UsagePage == BatteryUsagePage && c.InputLen == BatteryReportLength,
+        c => c.Vid == Vid && c.Pid is PidDongle or PidDongle8K && c.UsagePage == BatteryUsagePage && c.InputLen == BatteryReportLength,
         ParsePercent,
         confirmReports: 2);
 
@@ -67,6 +70,7 @@ public sealed class AttackSharkProvider : IBatteryProvider, IPassiveListenerProv
     public IReadOnlyList<(ushort Vid, ushort Pid)> SupportedIds { get; } = new[]
     {
         (Vid, PidDongle),
+        (Vid, PidDongle8K),
         (Vid, PidCable),
         (Vid, PidCableX11),
     };
@@ -97,7 +101,7 @@ public sealed class AttackSharkProvider : IBatteryProvider, IPassiveListenerProv
         if (ctx.IsPresent(Vid, PidCable) || ctx.IsPresent(Vid, PidCableX11))
             return BatteryReading.Charging(L.T("carregando; no cabo o dongle 2.4 GHz não transmite", "charging; when wired the 2.4 GHz dongle doesn’t transmit"));
 
-        var collection = ctx.Find(Vid, PidDongle)
+        var collection = ctx.Find(Vid, PidDongle).Concat(ctx.Find(Vid, PidDongle8K))
             .FirstOrDefault(c => c.UsagePage == BatteryUsagePage
                                  && c.InputLen == BatteryReportLength
                                  && !HidInventory.IsSystemReserved(c.UsagePage, c.Usage));

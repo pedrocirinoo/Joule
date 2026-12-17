@@ -17,6 +17,7 @@ internal static class Diag
 
         if (args.Contains("--selftest")) return SelfTest.Run();
         if (args.Contains("--autostart-test")) return SelfTest.RunAutostartRoundTrip();
+        if (args.Contains("--traducoes")) return Traducoes.Marcar();
 
         int feature = Array.FindIndex(args, a => a == "--feature");
         if (feature >= 0)
@@ -75,7 +76,7 @@ internal static class Diag
         var settings = Settings.Load();
         using var service = new ReadingService(registry, cache, settings);
 
-        service.EnsurePassiveListeners();
+        service.EnsurePassiveListeners(HidInventory.Scan());
 
         if (listenSeconds > 0)
         {
@@ -96,7 +97,7 @@ internal static class Diag
                 : d.EffectiveLevel is { Length: > 0 } lvl ? Known.LevelLabelPtBr(lvl)
                 : "--";
 
-            string age = d.Cache?.HasValue == true ? $"  (cache {ReadingCache.DescribeAge(d.Cache.Age)})" : "";
+            string age = d.Cache?.HasValue == true ? $"  (cache {PanelView.Age(d.Cache.Age)})" : "";
             Console.WriteLine($"  [{d.Reading.Status,-12}] {value,-11} {d.DisplayName,-38} {d.HardwareId,-12} {d.ProviderName}{age}");
             if (verbose && !string.IsNullOrWhiteSpace(d.Reading.Detail))
                 Console.WriteLine($"                 -> {d.Reading.Detail}");

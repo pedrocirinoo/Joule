@@ -20,9 +20,6 @@ public sealed class HidCollection
     public string Manufacturer { get; init; } = "";
 
     public string HardwareId => $"{Vid:X4}:{Pid:X4}";
-
-    public override string ToString() =>
-        $"{HardwareId} page=0x{UsagePage:X4} usage=0x{UsagePage:X4}/{Usage:X2} in={InputLen} \"{Product}\"";
 }
 
 /// <summary>

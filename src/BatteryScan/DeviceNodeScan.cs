@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
-using static BatteryTray.Scan.ScanNative;
+using BatteryTray.Interop;
+using static BatteryTray.Interop.DeviceProperties;
+using SP_DEVINFO_DATA = BatteryTray.Interop.HidNative.SP_DEVINFO_DATA;
 
 namespace BatteryTray.Scan;
 
@@ -21,15 +23,15 @@ namespace BatteryTray.Scan;
 /// </summary>
 public static class DeviceNodeScan
 {
-    private static readonly DEVPROPKEY DevPkeyDeviceDesc = new("a45c254e-df1c-4efd-8020-67d146a850e0", 2);
-    private static readonly DEVPROPKEY DevPkeyHardwareIds = new("a45c254e-df1c-4efd-8020-67d146a850e0", 3);
-    private static readonly DEVPROPKEY DevPkeyClass = new("a45c254e-df1c-4efd-8020-67d146a850e0", 9);
-    private static readonly DEVPROPKEY DevPkeyManufacturer = new("a45c254e-df1c-4efd-8020-67d146a850e0", 13);
-    private static readonly DEVPROPKEY DevPkeyFriendlyName = new("a45c254e-df1c-4efd-8020-67d146a850e0", 14);
-    private static readonly DEVPROPKEY DevPkeyName = new("b725f130-47ef-101a-a5f1-02608c9eebac", 10);
+    private static readonly DevPropKey DevPkeyDeviceDesc = new("a45c254e-df1c-4efd-8020-67d146a850e0", 2);
+    private static readonly DevPropKey DevPkeyHardwareIds = new("a45c254e-df1c-4efd-8020-67d146a850e0", 3);
+    private static readonly DevPropKey DevPkeyClass = new("a45c254e-df1c-4efd-8020-67d146a850e0", 9);
+    private static readonly DevPropKey DevPkeyManufacturer = new("a45c254e-df1c-4efd-8020-67d146a850e0", 13);
+    private static readonly DevPropKey DevPkeyFriendlyName = new("a45c254e-df1c-4efd-8020-67d146a850e0", 14);
+    private static readonly DevPropKey DevPkeyName = new("b725f130-47ef-101a-a5f1-02608c9eebac", 10);
 
     /// <summary>DEVPKEY_Bluetooth_Battery: o percentual que o Windows ja conhece.</summary>
-    private static readonly DEVPROPKEY DevPkeyBluetoothBattery = new("104ea319-6ee2-4701-bd47-8ddbf425bbe5", 2);
+    private static readonly DevPropKey DevPkeyBluetoothBattery = new("104ea319-6ee2-4701-bd47-8ddbf425bbe5", 2);
 
     private static readonly Dictionary<string, string> KnownKeyNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -78,7 +80,7 @@ public static class DeviceNodeScan
         var result = new List<DeviceNodeInfo>();
         skipped = 0;
 
-        IntPtr set = SetupDiGetClassDevs(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_ALLCLASSES);
+        IntPtr set = SetupDiGetClassDevsAll(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_ALLCLASSES);
         if (set == new IntPtr(-1))
         {
             warnings.Add($"SetupDiGetClassDevs falhou (err {Marshal.GetLastWin32Error()})");
@@ -117,7 +119,7 @@ public static class DeviceNodeScan
 
     private static DeviceNodeInfo? Describe(IntPtr set, ref SP_DEVINFO_DATA info)
     {
-        string instanceId = GetInstanceId(set, ref info);
+        string instanceId = InstanceId(set, ref info);
         string enumerator = instanceId.Split('\\').FirstOrDefault() ?? "";
         string cls = ReadString(set, ref info, DevPkeyClass) ?? "";
 
@@ -126,7 +128,7 @@ public static class DeviceNodeScan
 
         // Bateria Bluetooth e' sempre motivo para incluir o devnode, seja qual
         // for a classe: e' exatamente o que estamos procurando.
-        int? btBattery = ReadByte(set, ref info, DevPkeyBluetoothBattery);
+        int? btBattery = ReadNumber(set, ref info, DevPkeyBluetoothBattery);
 
         if (!deep && !shallow && btBattery is null) return null;
 
@@ -166,7 +168,7 @@ public static class DeviceNodeScan
         SetupDiGetDevicePropertyKeys(set, ref info, null, 0, out int required, 0);
         if (required <= 0) return result;
 
-        var keys = new DEVPROPKEY[required];
+        var keys = new DevPropKey[required];
         if (!SetupDiGetDevicePropertyKeys(set, ref info, keys, keys.Length, out int written, 0)) return result;
 
         for (int i = 0; i < written && i < keys.Length; i++)
@@ -182,43 +184,6 @@ public static class DeviceNodeScan
         }
 
         return result;
-    }
-
-    private static string GetInstanceId(IntPtr set, ref SP_DEVINFO_DATA info)
-    {
-        var sb = new StringBuilder(1024);
-        return SetupDiGetDeviceInstanceId(set, ref info, sb, sb.Capacity, out _) ? sb.ToString() : "";
-    }
-
-    private static (uint Type, byte[] Data)? ReadRaw(IntPtr set, ref SP_DEVINFO_DATA info, DEVPROPKEY key)
-    {
-        SetupDiGetDevicePropertyW(set, ref info, ref key, out uint type, null, 0, out int required, 0);
-        if (required <= 0) return null;
-
-        var buffer = new byte[required];
-        if (!SetupDiGetDevicePropertyW(set, ref info, ref key, out type, buffer, buffer.Length, out _, 0)) return null;
-        return (type, buffer);
-    }
-
-    private static string? ReadString(IntPtr set, ref SP_DEVINFO_DATA info, DEVPROPKEY key)
-    {
-        var raw = ReadRaw(set, ref info, key);
-        if (raw is null || raw.Value.Type != DEVPROP_TYPE_STRING) return null;
-        string s = Encoding.Unicode.GetString(raw.Value.Data).TrimEnd('\0').Trim();
-        return s.Length > 0 ? s : null;
-    }
-
-    private static int? ReadByte(IntPtr set, ref SP_DEVINFO_DATA info, DEVPROPKEY key)
-    {
-        var raw = ReadRaw(set, ref info, key);
-        if (raw is null || raw.Value.Data.Length < 1) return null;
-        return raw.Value.Type switch
-        {
-            DEVPROP_TYPE_BYTE or DEVPROP_TYPE_SBYTE => raw.Value.Data[0],
-            DEVPROP_TYPE_UINT16 or DEVPROP_TYPE_INT16 when raw.Value.Data.Length >= 2 => BitConverter.ToUInt16(raw.Value.Data),
-            DEVPROP_TYPE_UINT32 or DEVPROP_TYPE_INT32 when raw.Value.Data.Length >= 4 => BitConverter.ToInt32(raw.Value.Data),
-            _ => null,
-        };
     }
 
     private static List<string> SplitStringList(byte[] data) =>

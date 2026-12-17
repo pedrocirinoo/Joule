@@ -45,8 +45,11 @@ public sealed class BatteryReading
     /// <summary>"carregando" / "carga completa" quando o aparelho informa, junto do percentual.</summary>
     public string? ChargeText { get; init; }
 
+    /// <summary>Fora de 0..100 vira "sem dado", nunca 0% ou 100% (regra 6; o Math.Clamp de antes mostrava 0% no Aerox 3, #106).</summary>
     public static BatteryReading Percentage(int percent, string? detail = null, DateTime? observedUtc = null, string? chargeText = null) =>
-        new() { Status = ReadingStatus.Ok, Percent = Math.Clamp(percent, 0, 100), Detail = detail, ObservedUtc = observedUtc, ChargeText = chargeText };
+        percent is < 0 or > 100
+            ? NoData(L.T($"nível fora da faixa ({percent})", $"level out of range ({percent})"))
+            : new() { Status = ReadingStatus.Ok, Percent = percent, Detail = detail, ObservedUtc = observedUtc, ChargeText = chargeText };
 
     public static BatteryReading Coarse(string level, string? detail = null) =>
         new() { Status = ReadingStatus.Ok, Level = level, Detail = detail };

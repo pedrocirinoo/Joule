@@ -22,15 +22,38 @@ public sealed record Change(string Version, ChangeGroup Group, string Glyph, str
 /// </summary>
 public static class Changes
 {
-    /// <summary>Agradecimento no alto da primeira tela, so para quem chega nesta versao (2026-11-16).</summary>
-    public const string ThanksVersion = "0.2.2";
-    // Textos de agradecimento antigos (a chave em ingles fica nas tabelas das linguas): 0.2.1 "Obrigado to everyone who came from Instagram...".
-    public static string Thanks => L.T(
-        "Obrigado a quem está abrindo PR para ajudar. Os envios de vocês já somam mais de 100 capturas e mais de 300 aparelhos catalogados. O Joule é feito por uma pessoa só, então cada aparelho novo pode levar um tempo: acompanhe as atualizações no Instagram (@dillan.apps) e no YouTube (@dillanapps).",
-        "Obrigado to everyone opening PRs to help. Your submissions already add up to over 100 captures and more than 300 catalogued devices. Joule is made by one person, so each new device can take a while: follow the updates on Instagram (@dillan.apps) and YouTube (@dillanapps).");
+    // Versao que abre com a tela do aviso do Windows Defender (2026-12-01, aprovada pelo Dillan; antes era uma frase no topo da tela de apoio).
+    // Recados antigos (a chave em ingles fica nas tabelas das linguas): 0.2.1 "Obrigado to everyone who came from Instagram...";
+    // 0.2.2 "Obrigado to everyone opening PRs to help. Your submissions already add up to over 100 captures...".
+    public const string DefenderNoticeVersion = "0.2.4";
 
     public static readonly Change[] All =
     {
+        // 0.2.4 (2026-11-24, texto aprovado pelo Dillan): auditoria de 21/11, ROG Pelta, espanhol, M900, DualShock 4; 01/12: Switch Pro e turco (testados e aprovados pelo Dillan no Teste 0.1.52).
+        new("0.2.4", ChangeGroup.Devices, "M4 12v-2a6 6 0 0 1 12 0v2M4 12h2.5v4H4zM13.5 12H16v4h-2.5z",
+            "ASUS ROG Pelta", "ASUS ROG Pelta",
+            "Fone", "Headset", "Obrigado, @Mex676767", "Thanks, @Mex676767"),
+        new("0.2.4", ChangeGroup.Devices, "M10 2.5a4.5 4.5 0 0 1 4.5 4.5v6a4.5 4.5 0 0 1-9 0V7A4.5 4.5 0 0 1 10 2.5zM10 5.5v3",
+            "M900 Pro 8K", "M900 Pro 8K",
+            "Mouse, receptor 8K", "Mouse, 8K receiver"),
+        new("0.2.4", ChangeGroup.Devices, "M6.5 5h7a5 5 0 0 1 0 10h-7a5 5 0 0 1 0-10zM6.5 8.5v3M5 10h3",
+            "Switch Pro Controller", "Switch Pro Controller",
+            "Controle", "Controller", "Obrigado, @givlsy-cleon", "Thanks, @givlsy-cleon"),
+        new("0.2.4", ChangeGroup.Languages, "M10 3a7 7 0 1 0 7 7M10 3c2 2 3 4.5 3 7s-1 5-3 7c-2-2-3-4.5-3-7s1-5 3-7zM3 10h14",
+            "Español, nuevo", "Español, nuevo",
+            "Para trocar, vá em Configurações.", "To change it, go to Settings.", "¡Gracias, @max20211410!", "¡Gracias, @max20211410!"),
+        new("0.2.4", ChangeGroup.Languages, "M10 3a7 7 0 1 0 7 7M10 3c2 2 3 4.5 3 7s-1 5-3 7c-2-2-3-4.5-3-7s1-5 3-7zM3 10h14",
+            "Türkçe, yeni", "Türkçe, yeni",
+            "Para trocar, vá em Configurações.", "To change it, go to Settings.", "Teşekkürler, @kutsaltotem!", "Teşekkürler, @kutsaltotem!"),
+        new("0.2.4", ChangeGroup.Fixes, "M10 4v10M6 10l4 4 4-4M4 16h12",
+            "Atualização com o seu clique", "Updates on your click",
+            "Só entra quando você clica em Reiniciar e atualizar.", "It only goes in when you click Restart and update."),
+        new("0.2.4", ChangeGroup.Fixes, "M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M6.5 10h7",
+            "Sem dado em vez de 0%", "No data instead of 0%",
+            "Valor estranho aparece como \"sem dado\".", "An odd value shows as \"no data\"."),
+        new("0.2.4", ChangeGroup.Fixes, "M6.5 5h7a5 5 0 0 1 0 10h-7a5 5 0 0 1 0-10zM6.5 8.5v3M5 10h3",
+            "DualShock 4 cheio", "DualShock 4 when full",
+            "Cheio agora mostra 100%.", "Full now shows 100%."),
         // 0.2.3 (preparada em 2026-11-18, nada lancado): PlayStation so lendo (item 32) e confirmados dos envios de 17 e 18/11.
         new("0.2.3", ChangeGroup.Devices, "M6.5 5h7a5 5 0 0 1 0 10h-7a5 5 0 0 1 0-10zM6.5 8.5v3M5 10h3",
             "DualSense no Bluetooth", "DualSense on Bluetooth",
@@ -118,11 +141,16 @@ public static class Changes
             "Telas novas, com Voltar em cada passo. Você marca qual é o seu aparelho e a bateria que ele mostra, e o relato sai na língua do app, com menos dados pessoais e os pedidos parecidos para apoiar.", "New screens, with Back on every step. You mark which device is yours and the battery it shows, and the report follows the app language, carries less personal data and shows similar requests to support."),
     };
 
-    /// <summary>Novidades mais novas que a versao de antes ("" = veio de antes da tela existir: todas), mais as importantes da versao de antes.</summary>
-    public static IReadOnlyList<Change> Since(string last) =>
-        Version.TryParse(last, out var from)
-            ? All.Where(c => Version.Parse(c.Version) > from || (c.Important && Version.Parse(c.Version) == from)).ToList()
-            : All;
+    /// <summary>
+    /// So as novidades da versao mais nova, se ela for mais nova que a de antes, mais as importantes da versao de antes.
+    /// Desde 2026-11-24 (pedido do Dillan): a lista juntava varias versoes, e o Joule Teste, que conta 0.1.x, via todas.
+    /// </summary>
+    public static IReadOnlyList<Change> Since(string last)
+    {
+        var newest = All.Max(c => Version.Parse(c.Version))!;
+        var from = Version.TryParse(last, out var v) ? v : new Version(0, 0);
+        return All.Where(c => (newest > from && Version.Parse(c.Version) == newest) || (c.Important && Version.Parse(c.Version) == from)).ToList();
+    }
 
     /// <summary>
     /// Versao de onde veio, quando a tela deve abrir agora; null quando nao.

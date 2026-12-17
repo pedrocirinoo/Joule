@@ -177,13 +177,13 @@ public sealed class ChineseBrandsProvider : IStandaloneProvider
             }
             catch (IndexOutOfRangeException)
             {
-                found = new() { ($"Mouse {vid:X4}:{pid:X4}", false, BatteryReading.NoData(L.T("resposta curta demais", "reply too short")), DeviceKind.Mouse) };
+                found = new() { (L.T($"Mouse {vid:X4}:{pid:X4}", $"Mouse {vid:X4}:{pid:X4}"), false, BatteryReading.NoData(L.T("resposta curta demais", "reply too short")), DeviceKind.Mouse) };
             }
             catch (Exception ex)
             {
                 // Um mouse com problema nao derruba os outros.
                 Log.Error($"{Name} {vid:X4}:{pid:X4}", ex);
-                found = new() { ($"Mouse {vid:X4}:{pid:X4}", false, BatteryReading.Error(ex.Message), DeviceKind.Mouse) };
+                found = new() { (L.T($"Mouse {vid:X4}:{pid:X4}", $"Mouse {vid:X4}:{pid:X4}"), false, BatteryReading.Error(ex.Message), DeviceKind.Mouse) };
             }
 
             foreach (var (name, wired, reading, kind) in found)

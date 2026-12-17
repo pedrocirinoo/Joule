@@ -82,7 +82,7 @@ public partial class OnboardingWindow : WizardWindow
         dock.Children.Add(tile);
 
         var value = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        string text = v.ValueKind == ValueKind.Percent ? $"{v.Percent}%" : v.BandLabel;
+        string text = v.ValueKind == ValueKind.Percent ? L.Percent(v.Percent) : v.BandLabel;
         value.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right });
         if (v.ValueKind == ValueKind.Percent)
         {

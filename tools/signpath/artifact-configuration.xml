@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuracao de artefato do projeto Joule no SignPath (copia da que esta no site deles).
+     O workflow montar-main.yml manda um zip so com o Joule.exe do dotnet publish (arquivo unico,
+     com o Joule.dll dentro). Os arquivos do Velopack (Update.exe, lancador, Setup.exe) nao passam
+     por aqui: sao de terceiros. Nome e versao do exe sao conferidos antes de assinar. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Joule.exe" product-name="Joule" file-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

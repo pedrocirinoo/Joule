@@ -7,8 +7,9 @@ using BatteryTray.Core;
 namespace BatteryTray.Ui;
 
 /// <summary>
-/// Depois de cada atualizacao: o que o Joule fez (contadores so deste PC),
-/// o pedido de apoio e, depois de "Agora nao" ou "Apoiar", "O que mudou".
+/// Depois de cada atualizacao: o aviso do Defender (so na versao dele), o que o
+/// Joule fez (contadores so deste PC), o pedido de apoio e, depois de "Agora nao"
+/// ou "Apoiar", "O que mudou". Tela sem conteudo sai da lista antes de comecar.
 /// Linha com zero some; sem nada para contar, o resumo inteiro some.
 /// Sem AppInfo.SupportUrl, sem botao de apoio nem frase do cafe.
 /// </summary>
@@ -41,7 +42,10 @@ public partial class SupportWindow : WizardWindow
     {
         InitializeComponent();
         _hasChanges = changes.Count > 0;
-        InitWizard(Root, Lift, Pages, Dots, _hasChanges ? 2 : 0);
+        if (!changes.Any(c => c.Version == Changes.DefenderNoticeVersion)) Pages.Children.Remove(DefenderPage);
+        if (!_hasChanges) Pages.Children.Remove(ChangesPage);
+        Pages.Children[0].Visibility = Visibility.Visible; // a primeira tela da lista e' a que abre
+        InitWizard(Root, Lift, Pages, Dots, Pages.Children.Count > 1 ? Pages.Children.Count : 0);
 
         Title = AppInfo.Name;
         BrandText.Text = AppInfo.Name;
@@ -73,10 +77,10 @@ public partial class SupportWindow : WizardWindow
         var (cx, cy) = Native.CursorPos();
         ChangesScroller.MaxHeight = Math.Clamp(Native.MonitorAt(cx, cy).Work.Height / VisualTreeHelper.GetDpi(this).DpiScaleY - 320, 160, 480);
         SizeChanged += (_, e) => { if (e.HeightChanged && IsLoaded) PlaceBesidePanel(); };
-        if (changes.Any(c => c.Version == Changes.ThanksVersion)) { ThanksText.Text = Changes.Thanks; ThanksText.Visibility = Visibility.Visible; }
 
         LaterButton.Click += (_, _) => Next();
         NextButton.Click += (_, _) => Next();
+        MoreButton.Click += (_, _) => TrayController.OpenExternal("https://" + AppInfo.Repository + "#readme");
         SupportButton.Click += (_, _) => { TrayController.OpenExternal(AppInfo.SupportUrl); Next(); };
         OkButton.Click += (_, _) => Leave();
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Leave(); };
@@ -95,7 +99,7 @@ public partial class SupportWindow : WizardWindow
         };
     }
 
-    private void Next() { if (Page == 0 && _hasChanges) Go(1); else Leave(); }
+    private void Next() { if (Page < PageList.Length - 1) Go(Page + 1); else Leave(); }
 
     /// <summary>
     /// Novidades por grupo (2026-11-17, opcao A escolhida pelo Dillan): icone no quadradinho, nome em destaque,
@@ -150,14 +154,14 @@ public partial class SupportWindow : WizardWindow
 
     protected override void UpdateChrome()
     {
-        bool first = Page == 0;
-        ChangesScroller.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
-        LaterButton.Visibility = SupportButton.Visibility = first && _hasLink ? Visibility.Visible : Visibility.Collapsed;
-        NextButton.Visibility = first && !_hasLink ? Visibility.Visible : Visibility.Collapsed;
-        NextButton.Content = _hasChanges ? L.T("Próximo", "Next") : "OK";
-        OkButton.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
-        PrivacyText.Opacity = first ? 1 : 0;
-        Dots.Visibility = first ? Visibility.Hidden : Visibility.Visible;
+        var page = PageList[Page];
+        bool notice = page == DefenderPage, summary = page == SummaryPage, last = Page == PageList.Length - 1;
+        ChangesScroller.Visibility = page == ChangesPage ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Visibility = notice ? Visibility.Visible : Visibility.Collapsed;
+        LaterButton.Visibility = SupportButton.Visibility = summary && _hasLink ? Visibility.Visible : Visibility.Collapsed;
+        NextButton.Visibility = notice || (summary && !_hasLink) ? Visibility.Visible : Visibility.Collapsed;
+        NextButton.Content = notice ? L.T("Continuar", "Continue") : last ? L.T("OK", "OK") : L.T("Próximo", "Next");
+        OkButton.Visibility = page == ChangesPage ? Visibility.Visible : Visibility.Collapsed;
         base.UpdateChrome();
     }
 }

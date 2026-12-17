@@ -1,0 +1,125 @@
+# Monta a versao do main numa maquina do GitHub e assina o Joule.exe pelo SignPath, SEM publicar.
+# Roda o mesmo tools/release.ps1 do PC do Dillan, em duas metades: compila, manda o Joule.exe
+# ao SignPath (cada pedido espera a aprovacao manual dele no site), empacota com o exe assinado.
+# O resultado fica como artefato do workflow. Antes de assinar, imprime o SHA-256 do exe e do dll
+# sem assinatura, para conferir com tools/auditoria/ que batem com o build do PC.
+# Roteiro: docs/pesquisas/assinatura-signpath.md. Configuracao do SignPath: tools/signpath/.
+name: Montar e assinar o main
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versao a montar, ex.: 0.2.4"
+        required: true
+      politica:
+        description: "Politica de assinatura do SignPath"
+        type: choice
+        options: [test-signing, release-signing]
+        default: test-signing
+
+permissions:
+  contents: read
+  actions: read   # a acao do SignPath le o artefato deste workflow
+
+jobs:
+  montar:
+    runs-on: windows-2022
+    steps:
+      - name: Conferir a versao
+        shell: pwsh
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          if ($env:VERSAO -notmatch '^\d+\.\d+\.\d+$') { throw "Versao invalida: $env:VERSAO" }
+
+      # O fim de linha como esta no repositorio (o Windows do GitHub trocaria por CRLF), igual ao PC.
+      - name: Fim de linha do repositorio
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # O release.ps1 chama o SDK em %USERPROFILE%\.dotnet, como no PC.
+      - name: SDK no mesmo lugar do PC
+        shell: pwsh
+        run: |
+          "DOTNET_INSTALL_DIR=$env:USERPROFILE\.dotnet" >> $env:GITHUB_ENV
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.428
+
+      - name: Ferramenta vpk (versao travada em .config/dotnet-tools.json)
+        shell: pwsh
+        run: '& "$env:USERPROFILE\.dotnet\dotnet.exe" tool restore'
+
+      - name: Compilar com o release.ps1
+        shell: pwsh
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: powershell -ExecutionPolicy Bypass -File tools/release.ps1 main -Versao $env:VERSAO -SoCompilar
+
+      # Sem assinatura, o Joule.dll e o Joule.exe saem iguais aos do PC no mesmo commit (PathMap no csproj).
+      - name: Impressoes digitais (antes de assinar)
+        shell: pwsh
+        run: |
+          $dll = 'src/BatteryTray/obj/Release/net8.0-windows10.0.19041.0/win-x64/Joule.dll'
+          "commit    $(git rev-parse HEAD)"
+          "Joule.dll $((Get-FileHash $dll -Algorithm SHA256).Hash.ToLower())"
+          "Joule.exe $((Get-FileHash "$env:TEMP\joule-publish-main\Joule.exe" -Algorithm SHA256).Hash.ToLower())"
+          New-Item -ItemType Directory assinar | Out-Null
+          Copy-Item "$env:TEMP\joule-publish-main\Joule.exe" assinar/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: sem-assinatura
+        with:
+          name: joule-exe-sem-assinatura
+          path: assinar/Joule.exe
+          if-no-files-found: error
+
+      - uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: 87ea04ef-7c12-47fa-8703-1c6ce80c7227
+          project-slug: Joule
+          signing-policy-slug: ${{ inputs.politica }}
+          github-artifact-id: ${{ steps.sem-assinatura.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600   # tempo para o Dillan aprovar no site
+          output-artifact-directory: assinado
+          parameters: |
+            version: "${{ inputs.versao }}.0"
+
+      - name: Trocar pelo exe assinado
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature assinado/Joule.exe
+          if (-not $sig.SignerCertificate) { throw "O Joule.exe voltou sem assinatura" }
+          "assinado por: $($sig.SignerCertificate.Subject) ($($sig.Status))"
+          Copy-Item assinado/Joule.exe "$env:TEMP\joule-publish-main\Joule.exe" -Force
+
+      - name: Empacotar com o release.ps1
+        shell: pwsh
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: powershell -ExecutionPolicy Bypass -File tools/release.ps1 main -Versao $env:VERSAO -PastaPronta "$env:TEMP\joule-publish-main"
+
+      # O vpk copia o exe para dentro do pacote: confere que a assinatura chegou la.
+      - name: Assinatura dentro do pacote
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'releases/main/JouleApp-win-Portable.zip'))
+          try { [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('current/Joule.exe'), "$env:TEMP\conferir.exe", $true) } finally { $zip.Dispose() }
+          $sig = Get-AuthenticodeSignature "$env:TEMP\conferir.exe"
+          if (-not $sig.SignerCertificate) { throw "current/Joule.exe sem assinatura no pacote" }
+          "current/Joule.exe assinado por: $($sig.SignerCertificate.Subject) ($($sig.Status))"
+          Get-Content releases/main/SHA256SUMS-*.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: joule-main-${{ inputs.versao }}
+          path: releases/main/
+          if-no-files-found: error

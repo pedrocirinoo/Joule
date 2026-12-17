@@ -33,6 +33,8 @@
     <TieredPGO>false</TieredPGO>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
+    <!-- Sem o caminho da pasta dentro do Joule.dll: o mesmo commit compila nos mesmos bytes no PC e no GitHub Actions (2026-11-24, item 45). -->
+    <PathMap>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..'))=/joule/</PathMap>
   </PropertyGroup>
 
   <!-- Canal de teste: dotnet publish -p:JouleChannel=teste (o tools/release.ps1 faz isso). -->
@@ -49,7 +51,7 @@
 
   <ItemGroup>
     <!-- Instalador e atualizador (Setup.exe, atualizacao pela pasta releases/). -->
-    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Velopack" Version="[1.2.161]" /><!-- versao exata, igual ao vpk do .config/dotnet-tools.json (auditoria, achado 14) -->
   </ItemGroup>
 
   <!--

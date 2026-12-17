@@ -121,10 +121,10 @@ public sealed class SteelSeriesProvider : IStandaloneProvider
     };
 
     private static BatteryReading Pct(int pct, bool charging) =>
-        BatteryReading.Percentage(Math.Clamp(pct, 0, 100), chargeText: charging ? L.T("carregando", "charging") : null);
+        BatteryReading.Percentage(pct, chargeText: charging ? L.T("carregando", "charging") : null);
 
     /// <summary>Niveis 0..4 viram 0/25/50/75/100.</summary>
-    private static int Steps(int level, int max) => Math.Clamp(level, 0, max) * 100 / max;
+    private static int Steps(int level, int max) => level * 100 / max; // acima do maximo passa de 100 e vira sem dado no Percentage
 
     internal static BatteryReading? Arctis1(byte[] d, ushort _) => d[2] == 0x01 ? null : Pct(d[3], false);
 

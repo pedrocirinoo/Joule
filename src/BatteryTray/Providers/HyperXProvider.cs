@@ -108,7 +108,7 @@ public sealed class HyperXProvider : IStandaloneProvider
     };
 
     private static BatteryReading Pct(int pct, bool charging) =>
-        BatteryReading.Percentage(Math.Clamp(pct, 0, 100), chargeText: charging ? L.T("carregando", "charging") : null);
+        BatteryReading.Percentage(pct, chargeText: charging ? L.T("carregando", "charging") : null);
 
     // --- leitores: cada um faz as suas perguntas e entrega aos parsers puros ---
 

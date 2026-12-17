@@ -67,5 +67,5 @@ at a time, waits for the answer and caps a session at 48 questions. See
 - Data lives in `%LOCALAPPDATA%\Joule\`: `settings.json`, `state.json`
   (cache) and `joule.log`.
 - Installer and updater are [Velopack](https://github.com/velopack/velopack).
-  The app checks GitHub Releases on start and every hour.
+  The app checks GitHub Releases when it starts (a switch in Settings turns this off).
 - A second instance does not start: it asks the running one to show the panel.

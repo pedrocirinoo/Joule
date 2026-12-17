@@ -47,7 +47,8 @@ public sealed class TrayController : IDisposable
     private readonly Velopack.UpdateManager? _updates;
     private const bool ForkSemAtualizacao = true;
     // Teste a cada 5 min: a versao nova entra pouco depois de publicada, sem clique.
-    private readonly DispatcherTimer _updateTimer = new() { Interval = AppInfo.IsTest ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(1) };
+    // So o Joule Teste procura de tempos em tempos (pasta deste PC, sem internet); o main procura so ao iniciar (2026-12-01, pedido do Dillan).
+    private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromMinutes(5) };
     private Velopack.UpdateInfo? _pendingUpdate;
     private Forms.ToolStripMenuItem? _updateItem;
     private bool _checkingUpdate;
@@ -155,9 +156,10 @@ public sealed class TrayController : IDisposable
                 if (updates.IsInstalled)
                 {
                     _updates = updates;
-                    _updateTimer.Tick += (_, _) => CheckForUpdates(quiet: true);
-                    _updateTimer.Start();
-                    _ui.BeginInvoke(() => CheckForUpdates(quiet: true));
+                    // A chave "Procurar atualizacao sozinho" vale na hora: o relogio do Teste segue, a consulta e' que pula.
+                    _updateTimer.Tick += (_, _) => { if (_settings.AutoUpdateCheck) CheckForUpdates(quiet: true); };
+                    if (AppInfo.IsTest) _updateTimer.Start();
+                    _ui.BeginInvoke(() => { if (_settings.AutoUpdateCheck) CheckForUpdates(quiet: true); });
                 }
             }
             catch (Exception ex) { Log.Error("Atualizador", ex); }
@@ -281,6 +283,7 @@ public sealed class TrayController : IDisposable
         panel.UpdateRequested += () => { if (_pendingUpdate is not null) ApplyUpdate(); else CheckForUpdates(quiet: true, fromPanel: true); };
         if (_pendingUpdate is not null) panel.SetUpdateStatus(L.T($"Reiniciar e atualizar para {_pendingUpdate.TargetFullRelease.Version}", $"Restart and update to {_pendingUpdate.TargetFullRelease.Version}"), true);
         else if (_updates is null) panel.SetUpdateStatus(L.T("Desligada neste fork", "Off in this fork"), false);
+        if (ForkSemAtualizacao) panel.HideAutoUpdate();
         panel.RestartRequested += Restart;
         panel.NamesChanged += () =>
         {
@@ -402,8 +405,7 @@ public sealed class TrayController : IDisposable
                 await Task.Delay(1500); // da tempo de ver o "lendo..."
                 return Demo.Result(_demo);
             }
-            _service.EnsurePassiveListeners();
-            return _service.Refresh();
+            return _service.Refresh(); // abre as escutas com a mesma varredura
         }).ContinueWith(task =>
         {
             var result = task.IsFaulted
@@ -557,7 +559,7 @@ public sealed class TrayController : IDisposable
         {
             string line = Line(rows[i]);
             int left = rows.Count - i - 1;
-            string suffix = left > 0 ? $"\n+{left} outros" : "";
+            string suffix = left > 0 ? "\n" + L.T($"+{left} outros", $"+{left} more") : "";
             string candidate = string.Join("\n", lines.Append(line)) + suffix;
             if (candidate.Length > Max)
             {
@@ -574,7 +576,9 @@ public sealed class TrayController : IDisposable
             string name = r.Name.Length > 16 ? r.Name[..16].TrimEnd() : r.Name;
             return r.ValueKind switch
             {
-                ValueKind.Percent => r.IsStale && r.Age is not null ? $"{name} {r.Percent}% ({r.Age.Replace("há ", "").Replace(" ago", "")})" : $"{name} {r.Percent}%",
+                ValueKind.Percent => r.IsStale && r.Age is not null
+                    ? $"{name} {L.Percent(r.Percent)} ({r.Age.Replace("há ", "").Replace(" ago", "")})"
+                    : $"{name} {L.Percent(r.Percent)}",
                 ValueKind.Band => $"{name} {r.BandLabel}",
                 _ => L.T($"{name} no cabo", $"{name} wired"),
             };
@@ -602,7 +606,7 @@ public sealed class TrayController : IDisposable
             if (device.Reading.Percent is int p)
             {
                 low = p < _settings.LowBatteryThreshold;
-                value = $"{p}%";
+                value = L.Percent(p);
                 if (p > _settings.LowBatteryThreshold + 5) _alerted.Remove(device.Key);
             }
             else if (device.Reading.Level is "LOW" or "EMPTY")
@@ -747,7 +751,7 @@ public sealed class TrayController : IDisposable
         d.Reading switch
     {
         { Status: ReadingStatus.Charging } => (L.T("no cabo", "wired"), null, false),
-        { Status: ReadingStatus.Ok, Percent: int p } => ($"{p}%", p, p < _settings.LowBatteryThreshold),
+        { Status: ReadingStatus.Ok, Percent: int p } => (L.Percent(p), p, p < _settings.LowBatteryThreshold),
         { Status: ReadingStatus.Ok, Level: { Length: > 0 } l } => (Known.LevelLabelPtBr(l), null, l is "LOW" or "EMPTY"),
         _ => (null, null, false),
     };
@@ -797,7 +801,7 @@ public sealed class TrayController : IDisposable
         if (rows.Count == 0) rows = PanelView.MainRows(Demo.Examples().Devices, _settings.LowBatteryThreshold, DateTime.UtcNow);
         var r = rows.FirstOrDefault(x => x.ValueKind == ValueKind.Percent) ?? rows.FirstOrDefault();
         if (r is null) return;
-        string? value = r.ValueKind switch { ValueKind.Percent => $"{r.Percent}%", ValueKind.Band => r.BandLabel, _ => L.T("no cabo", "wired") };
+        string? value = r.ValueKind switch { ValueKind.Percent => L.Percent(r.Percent), ValueKind.Band => r.BandLabel, _ => L.T("no cabo", "wired") };
         var done = new Notice(r.Key, r.Name, r.Kind, NoticeKind.Connected, value, r.IsLow, r.ValueKind == ValueKind.Percent ? r.Percent : null);
 
         string place = EffectivePlace(NoticeKind.Connected);

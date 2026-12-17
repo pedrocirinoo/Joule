@@ -89,13 +89,4 @@ public sealed class ReadingCache
         }
         catch (Exception ex) { Log.Error("ReadingCache.Save", ex); }
     }
-
-    public static string DescribeAge(TimeSpan age)
-    {
-        if (age < TimeSpan.Zero) return L.T("agora", "now");
-        if (age.TotalSeconds < 45) return L.T("agora", "now");
-        if (age.TotalMinutes < 60) return L.T($"ha {(int)age.TotalMinutes} min", $"{(int)age.TotalMinutes} min ago");
-        if (age.TotalHours < 24) return L.T($"ha {(int)age.TotalHours} h", $"{(int)age.TotalHours} h ago");
-        return L.T($"ha {(int)age.TotalDays} d", $"{(int)age.TotalDays} d ago");
-    }
 }

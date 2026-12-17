@@ -182,10 +182,19 @@ public sealed class DualShock4Provider : IBatteryProvider
         int level = status & 0x0F;
         bool cable = (status & 0x10) != 0;
 
+        // No cabo, como no hid-playstation do Linux (GPL-2.0, Sony; so a conta): 0..9 = n x 10 + 5 carregando,
+        // 10 = 100 carregando, 11 = carga completa, 14/15 = erro de carga (sem dado). Item 38, 2026-11-24.
+        if (cable)
+            return level switch
+            {
+                < 10 => new(level * 10 + 5, DualSenseProvider.ChargeState.Charging),
+                10 => new(100, DualSenseProvider.ChargeState.Charging),
+                11 => new(100, DualSenseProvider.ChargeState.Full),
+                _ => null,
+            };
+        // Sem cabo o controle cheio para no nivel 8 (relato de usuario em 24/11: o Joule mostrava 85%, o DS4Windows 100%).
+        // Conta do DS4Windows (GPL-3.0; so a conta): nivel x 100 / 8, teto 100. Decisao do Dillan em 2026-11-24 (item 38).
         if (level > 10) return null;
-        if (!cable) return new(Math.Min(level * 10 + 5, 100), DualSenseProvider.ChargeState.Discharging);
-        return level == 10
-            ? new(100, DualSenseProvider.ChargeState.Full)
-            : new(level * 10 + 5, DualSenseProvider.ChargeState.Charging);
+        return new(Math.Min(level * 100 / 8, 100), DualSenseProvider.ChargeState.Discharging);
     }
 }

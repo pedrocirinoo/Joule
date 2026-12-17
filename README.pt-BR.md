@@ -9,16 +9,21 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-FFC21F?labelColor=1D1B18" alt="Licença: AGPL-3.0"></a>
 </p>
 
-<p align="center"><a href="README.md"><img src="docs/images/bandeira-us.png" alt="" height="14"> English</a> · <img src="docs/images/bandeira-br.png" alt="" height="14"> <strong>Português</strong> · <a href="README.fr.md"><img src="docs/images/bandeira-fr.png" alt="" height="14"> Français</a> · <a href="README.ru.md"><img src="docs/images/bandeira-ru.png" alt="" height="14"> Русский</a> · <a href="README.zh-TW.md"><img src="docs/images/bandeira-tw.png" alt="" height="14"> 繁體中文</a></p>
+<p align="center"><a href="README.md"><img src="docs/images/bandeira-us.png" alt="" height="14"> English</a> · <img src="docs/images/bandeira-br.png" alt="" height="14"> <strong>Português</strong> · <a href="README.fr.md"><img src="docs/images/bandeira-fr.png" alt="" height="14"> Français</a> · <a href="README.ru.md"><img src="docs/images/bandeira-ru.png" alt="" height="14"> Русский</a> · <a href="README.zh-TW.md"><img src="docs/images/bandeira-tw.png" alt="" height="14"> 繁體中文</a> · <a href="README.es-MX.md"><img src="docs/images/bandeira-mx.png" alt="" height="14"> Español</a> · <a href="README.tr.md">Türkçe</a></p>
 
 > [!WARNING]
-> **Windows Defender e a versão 0.2.3.** Desde 20/11/2026, o Defender marca o
-> instalador como `Trojan:Win32/Yomal!rfn` e o coloca em quarentena. Os arquivos
-> da versão são os mesmos publicados em 19/11, e o app montado de novo a partir
-> deste código bate com o que está na versão. Tudo indica um alarme falso, e o
-> arquivo já foi enviado à Microsoft para análise. Se o Defender pegou o Joule,
-> pode deixar em quarentena e esperar: este aviso muda quando a Microsoft
-> responder. Detalhes na [página da 0.2.3](https://github.com/DillanCidral/Joule/releases/tag/v0.2.3).
+> **Avisos de antivírus.** Desde 20/11/2026, o Windows Defender
+> (`Trojan:Win32/Yomal!rfn`) e outros antivírus marcam o instalador do Joule e
+> o colocam em quarentena. O que eles marcam é o pequeno lançador que a
+> ferramenta de instalação, o [Velopack](https://github.com/velopack/velopack),
+> põe ao lado do app; o Defender não marca o app do Joule em si. O app montado
+> de novo a partir deste código bate com o que está na versão, e o Joule ainda
+> não tem assinatura digital, o que deixa alarmes assim mais prováveis. Tudo
+> indica um alarme falso, e o caso foi enviado à Microsoft para análise.
+> Se o seu antivírus pegou o Joule, pode deixar em quarentena e esperar: este
+> aviso muda quando a Microsoft responder.
+>
+> Política de assinatura de código (Code signing policy): [CODE-SIGNING.md](CODE-SIGNING.md).
 
 <p align="center">
   <a href="https://github.com/DillanCidral/Joule/releases/latest/download/JouleApp-win-Setup.exe"><img src="https://img.shields.io/badge/Baixar_para_Windows-FFC21F?style=for-the-badge" alt="Baixar para Windows" height="40"></a>
@@ -69,6 +74,7 @@ Baixe o `JouleApp-win-Setup.exe` pelo botão acima ou na
 | ATK 1K DONGLE-PAW | dongle | ✅ conferido |
 | ATK Mercury I / M1, receptor `0005` e fone `0007` | dongle | ✅ conferido |
 | Razer BlackShark V3 | dongle | ✅ conferido |
+| ASUS ROG Pelta | dongle | ✅ conferido |
 | Zaopin ZPW MAX (8K) | dongle | ✅ conferido |
 | Receptor AJAZZ 2.4G 8K | dongle | ✅ conferido |
 | AULA F75 | cabo | ✅ conferido |
@@ -76,6 +82,7 @@ Baixe o `JouleApp-win-Setup.exe` pelo botão acima ou na
 | DualSense no Bluetooth, DualShock 4 | cabo, Bluetooth (com a Steam ou programa parecido aberto) | 🧪 ainda não testado |
 | Controles Xbox | adaptador e cabo | ✅ conferido |
 | 8BitDo Ultimate 2C | cabo | ✅ conferido |
+| Switch Pro Controller | Bluetooth (com a Steam ou programa parecido aberto) | ✅ conferido |
 | Qualquer aparelho Bluetooth cuja bateria o Windows já mostre em *Configurações > Bluetooth* | Bluetooth | ✅ conferido |
 | Mouses Logitech no LIGHTSPEED (PRO X 2 e outros) e no Unifying (MX Master 2S), SteelSeries Arctis 1 e Arctis 7, VXE R1 Pro Max, VGN IO Aurora, AULA AU75, Razer Basilisk V3 Pro 35K, SteelSeries Arctis Nova 7 Gen 2, Lamzu Maya X, Dark Project Novus, HyperX Cloud Alpha 2 Wireless, AULA F75 (dongle), Pulsar TenZ, SteelSeries Arctis Nova 3P/3X, Logitech G733, Redragon M916 PRO 4K | dongle | ✅ confirmado por usuários |
 | Logitech, Razer, SteelSeries, HyperX e Corsair: mouses, teclados e fones | dongle | 🧪 ainda não testado |
@@ -147,6 +154,10 @@ O `--demo` mostra aparelhos de exemplo sem tocar em hardware nenhum. Mais em
 
 ## Obrigado
 
+A versão 0.2.4 traz código e tradução de [@Mex676767](https://github.com/Mex676767) (ASUS ROG Pelta),
+[@givlsy-cleon](https://github.com/givlsy-cleon) (Switch Pro Controller), [@max20211410](https://github.com/max20211410) (espanhol do México) e
+[@kutsaltotem](https://github.com/kutsaltotem) (turco).
+
 A versão 0.2.3 traz código e tradução de [@DiogoLss](https://github.com/DiogoLss) (ATK 1K DONGLE-PAW e
 Mercury I / M1), [@BatuhanUyurca](https://github.com/BatuhanUyurca) (ATK A9 Ultra V2), [@Ali-Fani](https://github.com/Ali-Fani) (Attack Shark V6),
 [@mochi0820](https://github.com/mochi0820) (chinês tradicional), [@TukaLeHibou](https://github.com/TukaLeHibou) (francês revisado) e [@wrldwideme](https://github.com/wrldwideme)
@@ -178,5 +189,5 @@ documentação de protocolo tornou o Joule possível estão em
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 O Joule não tem ligação com Logitech, Razer, SteelSeries, HyperX, Corsair,
-Sony, Microsoft, 8BitDo nem com outra marca citada aqui. Os nomes e as marcas
+Sony, Microsoft, Nintendo, 8BitDo nem com outra marca citada aqui. Os nomes e as marcas
 pertencem aos seus donos.

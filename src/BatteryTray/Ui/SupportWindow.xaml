@@ -38,23 +38,49 @@
             <!-- Rodape: privacidade ou pontinhos, e os botoes da tela. -->
             <DockPanel DockPanel.Dock="Bottom" Margin="0,24,0,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="MoreButton" Style="{StaticResource FlatButton}" Content="{ui:Tr 'Saiba mais', 'Learn more'}" Margin="0,0,8,0" />
                     <Button x:Name="LaterButton" Style="{StaticResource FlatButton}" Content="{ui:Tr 'Agora não', 'Not now'}" Margin="0,0,8,0" />
                     <Button x:Name="SupportButton" Style="{StaticResource AccentButton}" Content="{ui:Tr 'Apoiar o Joule', 'Support Joule'}" />
                     <Button x:Name="NextButton" Style="{StaticResource AccentButton}" Content="{ui:Tr 'Próximo', 'Next'}" IsDefault="True" />
-                    <Button x:Name="OkButton" Style="{StaticResource AccentButton}" Content="OK" />
+                    <Button x:Name="OkButton" Style="{StaticResource AccentButton}" Content="{ui:Tr 'OK', 'OK'}" />
                 </StackPanel>
                 <Grid VerticalAlignment="Center">
-                    <TextBlock x:Name="PrivacyText" Style="{StaticResource Caption}" Text="{ui:Tr 'Contado só neste PC. Nada é enviado.', 'Counted only on this PC. Nothing is sent.'}" />
                     <StackPanel x:Name="Dots" Orientation="Horizontal" />
                 </Grid>
             </DockPanel>
 
             <Grid x:Name="Pages">
 
-                <!-- 1. Resumo e apoio -->
-                <StackPanel>
+                <!-- 1. Aviso do Windows Defender (2026-12-01, aprovado pelo Dillan): so na versao de Changes.DefenderNoticeVersion. -->
+                <StackPanel x:Name="DefenderPage">
+                    <TextBlock Style="{StaticResource Title}" Text="{ui:Tr 'Um aviso sobre o Windows Defender', 'A note about Windows Defender'}" />
+                    <TextBlock Style="{StaticResource Lead}" Margin="0,0,0,20" Text="{ui:Tr 'Alguns antivírus, entre eles o Windows Defender, estão marcando o Joule como ameaça. É um alarme falso, e já achamos a causa.', 'Some antivirus programs, including Windows Defender, are flagging Joule as a threat. It’s a false alarm, and we’ve found the cause.'}" />
+                    <DockPanel Style="{StaticResource Point}">
+                        <Border Style="{StaticResource TileBox}"><Viewbox Width="18" Height="18"><Path Style="{StaticResource Glyph}" Stroke="{DynamicResource Text.Secondary}" Data="M10,2.5 L4,5 V9.5 C4,13.2 6.6,16.4 10,17.5 C13.4,16.4 16,13.2 16,9.5 V5 Z M10,7 V11 M10,13.5 V13.6" /></Viewbox></Border>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource PointTitle}" Text="{ui:Tr 'A causa', 'The cause'}" />
+                            <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Text.Secondary}" TextWrapping="Wrap" Text="{ui:Tr 'O alerta pega o atalho que a ferramenta de instalação (Velopack, de código aberto) cria para abrir o Joule, não o código do app.', 'The alert hits the launcher that the installer tool (Velopack, open source) creates to open Joule, not the app’s code.'}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource Point}">
+                        <Border Style="{StaticResource TileBox}"><Viewbox Width="18" Height="18"><Path Style="{StaticResource Glyph}" Stroke="{DynamicResource Text.Secondary}" Data="M7,6 L3,10 L7,14 M13,6 L17,10 L13,14" /></Viewbox></Border>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource PointTitle}" Text="{ui:Tr 'O código é aberto', 'The code is open'}" />
+                            <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Text.Secondary}" TextWrapping="Wrap" Text="{ui:Tr 'Qualquer pessoa pode conferir no GitHub. A versão publicada foi recompilada a partir dele e bate com o código.', 'Anyone can check it on GitHub. The published version was rebuilt from it and matches the code.'}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Style="{StaticResource Point}" Margin="0">
+                        <Border Style="{StaticResource TileBox}"><Viewbox Width="18" Height="18"><Path Style="{StaticResource Glyph}" Stroke="{DynamicResource Text.Secondary}" Data="M3,10.5 L17,4 L13,17 L9.5,11.5 Z M9.5,11.5 L12.5,8.5" /></Viewbox></Border>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource PointTitle}" Text="{ui:Tr 'Já mandamos a correção', 'We’ve reported it'}" />
+                            <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource Text.Secondary}" TextWrapping="Wrap" Text="{ui:Tr 'Enviamos o alarme falso à Microsoft e aos principais antivírus. Também estamos buscando uma assinatura digital, que costuma reduzir esses alertas.', 'We sent the false alarm to Microsoft and the main antivirus vendors. We’re also working on a digital signature, which usually cuts down these alerts.'}" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+
+                <!-- 2. Resumo e apoio -->
+                <StackPanel x:Name="SummaryPage" Visibility="Hidden">
                     <TextBlock Style="{StaticResource Title}" Text="{ui:Tr 'O Joule acabou de se atualizar', 'Joule just updated'}" />
-                    <TextBlock x:Name="ThanksText" Style="{StaticResource Lead}" Margin="0,0,0,14" Visibility="Collapsed" />
                     <TextBlock x:Name="SummaryLead" Style="{StaticResource Lead}" Margin="0,0,0,20" Text="{ui:Tr 'Enquanto isso, ele estava de olho em tudo:', 'Meanwhile, it kept an eye on everything:'}" />
                     <Border x:Name="Summary" Style="{StaticResource Card}" Padding="16">
                         <StackPanel>
@@ -88,11 +114,13 @@
                             </DockPanel>
                         </StackPanel>
                     </Border>
+                    <!-- A privacidade saiu do rodape (2026-12-01) para os pontinhos voltarem em toda tela. -->
+                    <TextBlock x:Name="PrivacyText" Style="{StaticResource Caption}" Margin="0,8,0,0" Text="{ui:Tr 'Contado só neste PC. Nada é enviado.', 'Counted only on this PC. Nothing is sent.'}" />
                     <TextBlock x:Name="Phrase" Style="{StaticResource Lead}" Margin="0,20,0,0" />
                 </StackPanel>
 
-                <!-- 2. O que mudou -->
-                <StackPanel Visibility="Hidden">
+                <!-- 3. O que mudou -->
+                <StackPanel x:Name="ChangesPage" Visibility="Hidden">
                     <TextBlock Style="{StaticResource Title}" Text="{ui:Tr 'O que mudou', 'What’s new'}" />
                     <TextBlock Style="{StaticResource Lead}" Margin="0,0,0,20" Text="{ui:Tr 'Nesta versão:', 'In this version:'}" />
                     <!-- Rolagem: quem pula versoes recebe muitas novidades e a janela passava da tela (2026-11-17). -->

@@ -50,7 +50,9 @@ dotnet run --project src/BatteryTray -- --demo
 
 ## Traduções
 
-Cada língua tem um arquivo em `src/BatteryTray/Core/` (`French.cs`, `RussianTranslations.cs`), com o texto em inglês como chave. Texto que falta no arquivo aparece em inglês, então texto novo nunca quebra uma tradução.
+Cada língua tem um arquivo em `src/BatteryTray/Core/` (`Spanish.cs`, `French.cs`, `Turkish.cs`, `TraditionalChinese.cs`, `RussianTranslations.cs`), com o texto em inglês como chave. Texto que falta no arquivo aparece em inglês, então texto novo nunca quebra uma tradução.
+
+**O que tem de novo para traduzir:** a cada versão, os textos novos entram no fim do arquivo de cada língua, ainda em inglês e marcados `// TODO`. Abra o arquivo da sua língua, procure `TODO`, troque o texto da direita pela tradução, apague o `// TODO` e mande um pull request.
 
 - Língua nova ou atualização grande vem de alguém nativo, ou passa pela revisão de um antes de entrar.
 - Diga no pull request se usou tradutor automático. Ele pode entrar marcado como tradução automática até alguém nativo revisar.

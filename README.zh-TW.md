@@ -9,16 +9,21 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-FFC21F?labelColor=1D1B18" alt="License: AGPL-3.0"></a>
 </p>
 
-<p align="center"><a href="README.md"><img src="docs/images/bandeira-us.png" alt="" height="14"> English</a> · <a href="README.pt-BR.md"><img src="docs/images/bandeira-br.png" alt="" height="14"> Português</a> · <a href="README.fr.md"><img src="docs/images/bandeira-fr.png" alt="" height="14"> Français</a> · <a href="README.ru.md"><img src="docs/images/bandeira-ru.png" alt="" height="14"> Русский</a> · <img src="docs/images/bandeira-tw.png" alt="" height="14"> <strong>繁體中文</strong></p>
+<p align="center"><a href="README.md"><img src="docs/images/bandeira-us.png" alt="" height="14"> English</a> · <a href="README.pt-BR.md"><img src="docs/images/bandeira-br.png" alt="" height="14"> Português</a> · <a href="README.fr.md"><img src="docs/images/bandeira-fr.png" alt="" height="14"> Français</a> · <a href="README.ru.md"><img src="docs/images/bandeira-ru.png" alt="" height="14"> Русский</a> · <img src="docs/images/bandeira-tw.png" alt="" height="14"> <strong>繁體中文</strong> · <a href="README.es-MX.md"><img src="docs/images/bandeira-mx.png" alt="" height="14"> Español</a> · <a href="README.tr.md">Türkçe</a></p>
 
 > [!WARNING]
-> **Windows Defender and version 0.2.3.** Since November 20, 2026, Defender
-> flags the installer as `Trojan:Win32/Yomal!rfn` and quarantines it. The
-> release files are the same ones published on November 19, and the app rebuilt
-> from this code matches the released binary. Everything points to a false
-> alarm, and the file has been sent to Microsoft for review. If Defender caught
+> **Antivirus warnings.** Since November 20, 2026, Windows Defender
+> (`Trojan:Win32/Yomal!rfn`) and other antivirus programs flag Joule's
+> installer and quarantine it. What they flag is the small launcher that the
+> installer tool, [Velopack](https://github.com/velopack/velopack), places next
+> to the app; Defender does not flag the Joule app itself. The app rebuilt from
+> this code matches the released binary, and Joule is not digitally signed yet,
+> which makes alarms like this more likely. Everything points to a false alarm,
+> and it has been reported to Microsoft for review. If your antivirus caught
 > Joule, you can leave it in quarantine and wait: this notice will change when
-> Microsoft replies. Details on the [0.2.3 release page](https://github.com/DillanCidral/Joule/releases/tag/v0.2.3).
+> Microsoft replies.
+>
+> Code signing policy: [CODE-SIGNING.md](CODE-SIGNING.md).
 
 <p align="center">
   <a href="https://github.com/DillanCidral/Joule/releases/latest/download/JouleApp-win-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-FFC21F?style=for-the-badge" alt="Download for Windows" height="40"></a>
@@ -56,6 +61,7 @@ Joule 是一款常駐於 Windows 11 系統匣的小型應用程式，能即時�
 | ATK 1K DONGLE-PAW | 無線接收器 | ✅ 已實測確認 |
 | ATK Mercury I / M1 | 無線接收器 | ✅ 已實測確認 |
 | Razer BlackShark V3 | 無線接收器 | ✅ 已實測確認 |
+| ASUS ROG Pelta | 無線接收器 | ✅ 已實測確認 |
 | Zaopin ZPW MAX (8K) | 無線接收器 | ✅ 已實測確認 |
 | AJAZZ 2.4G 8K 接收器 | 無線接收器 | ✅ 已實測確認 |
 | AULA F75 | 有線連接 | ✅ 已實測確認 |
@@ -63,6 +69,7 @@ Joule 是一款常駐於 Windows 11 系統匣的小型應用程式，能即時�
 | DualSense 藍牙、DualShock 4 | 有線連接、藍牙（需開啟 Steam 或類似程式） | 🧪 尚未實機測試 |
 | Xbox 控制器 | 無線轉接器與有線連接 | ✅ 已實測確認 |
 | 8BitDo Ultimate 2C | 有線連接 | ✅ 已實測確認 |
+| Switch Pro Controller | 藍牙（需開啟 Steam 或類似程式） | ✅ 已實測確認 |
 | 任何已在 Windows「設定 > 藍牙與裝置」顯示電量的藍牙裝置 | 藍牙 | ✅ 已實測確認 |
 | Logitech LIGHTSPEED 滑鼠（PRO X 2 等）與 Unifying 滑鼠（MX Master 2S）、SteelSeries Arctis 1 與 Arctis 7、VXE R1 Pro Max、VGN IO Aurora、AULA AU75、Razer Basilisk V3 Pro 35K、SteelSeries Arctis Nova 7 Gen 2、Lamzu Maya X、Dark Project Novus, HyperX Cloud Alpha 2 Wireless、AULA F75（接收器）、Pulsar TenZ、SteelSeries Arctis Nova 3P/3X、Logitech G733、Redragon M916 PRO 4K | 無線接收器 | ✅ 經使用者回報確認 |
 | Logitech、Razer、SteelSeries、HyperX 與 Corsair：滑鼠、鍵盤與耳機麥克風 | 無線接收器 | 🧪 尚未實機測試 |
@@ -110,6 +117,8 @@ dotnet run --project src/BatteryTray -- --demo
 
 ## 致謝
 
+0.2.4 版本包含了 [@Mex676767](https://github.com/Mex676767)（ASUS ROG Pelta 支援）、[@givlsy-cleon](https://github.com/givlsy-cleon)（Switch Pro Controller 支援）、[@max20211410](https://github.com/max20211410)（墨西哥西班牙文翻譯）與 [@kutsaltotem](https://github.com/kutsaltotem)（土耳其文翻譯）的程式碼與翻譯。
+
 0.2.3 版本包含了 [@DiogoLss](https://github.com/DiogoLss)（ATK 1K DONGLE-PAW 與 Mercury I / M1）、[@BatuhanUyurca](https://github.com/BatuhanUyurca)（ATK A9 Ultra V2）、[@Ali-Fani](https://github.com/Ali-Fani)（Attack Shark V6）、[@mochi0820](https://github.com/mochi0820)（繁體中文）、[@TukaLeHibou](https://github.com/TukaLeHibou)（法文校訂）與 [@wrldwideme](https://github.com/wrldwideme)（俄文 README）的貢獻，時間格式則來自 Yim 的點子。
 
 0.2.1 版本包含了來自社群貢獻者的程式碼與翻譯： 感謝 [@Ali-Fani](https://github.com/Ali-Fani)（Razer BlackShark V3 支援）、 [@wrldwideme](https://github.com/wrldwideme)（AULA F75、AJAZZ 與 Zaopin 接收器支援及俄文翻譯）、 [@TukaLeHibou](https://github.com/TukaLeHibou)（法文翻譯），以及 Daniel Palma 提出充滿電時以綠色顯示的靈感。由衷感謝每一位提供封包擷取資料的使用者。
@@ -128,4 +137,4 @@ Joule 是免費且開源的軟體。如果它對您有所幫助，歡迎請我�
 
 本專案採用 [AGPL-3.0](LICENSE) 授權條款。第三方授權聲明與使 Joule 得以實現的相關開源通訊協定專案清單，均列於 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
-Joule 與 Logitech、Razer、SteelSeries、HyperX、Corsair、Sony、Microsoft、8BitDo 或本文提及的任何其他品牌均無隸屬關係，相關名稱與商標權皆歸其各自所有者所有。
+Joule 與 Logitech、Razer、SteelSeries、HyperX、Corsair、Sony、Microsoft、Nintendo、8BitDo 或本文提及的任何其他品牌均無隸屬關係，相關名稱與商標權皆歸其各自所有者所有。

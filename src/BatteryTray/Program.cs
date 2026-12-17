@@ -15,6 +15,7 @@ internal static class Program
         // argumentos proprios, e este Run trata e sai antes de abrir qualquer coisa.
         // So o main liga o autostart ao instalar; o teste abre quando voce quiser.
         Velopack.VelopackApp.Build()
+            .SetAutoApplyOnStartup(false) // a versao baixada so entra com o clique em "Reiniciar e atualizar" (decisao de 2026-11-24, auditoria achado 5); o Teste aplica pelo ApplyUpdate
             .OnAfterInstallFastCallback(_ => { if (!AppInfo.IsTest) Autostart.Set(true); })
             .OnBeforeUninstallFastCallback(_ =>
             {
@@ -88,10 +89,17 @@ internal static class Program
         {
             using (p)
             {
-                if (p.Id == self.Id) continue;
+                if (p.Id == self.Id || !SameExe(p)) continue; // outro programa chamado "Joule" fica aberto (auditoria, achado 16)
                 try { p.Kill(); p.WaitForExit(5000); } catch (Exception ex) { Log.Error("Desinstalar", ex); }
             }
         }
+    }
+
+    /// <summary>O processo roda o mesmo exe deste (o desinstalador chama o Joule.exe instalado). Sem acesso ao caminho: nao e' nosso.</summary>
+    private static bool SameExe(System.Diagnostics.Process p)
+    {
+        try { return string.Equals(p.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
     }
 
     /// <summary>

@@ -202,7 +202,7 @@ public sealed class ReadingService : IDisposable
             var before = previous.Devices.GroupBy(d => d.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var arrivedKeys = replaced.Values.Where(e => e.IsConnected && (!before.TryGetValue(e.Key, out var o) || !o.IsConnected
                 || o.Reading.Status != e.Reading.Status || o.Origin != e.Origin)).Select(e => e.Key).ToList();
-            return new RefreshResult { Devices = devices, WhenUtc = DateTime.UtcNow, FatalError = previous.FatalError, Arrived = arrivedKeys };
+            return new RefreshResult { Devices = devices, WhenUtc = previous.WhenUtc, FatalError = previous.FatalError, Arrived = arrivedKeys }; // so o que entrou foi lido: o relogio de 1 h do painel segue o da leitura completa (achado 4)
         }
         catch (Exception ex)
         {
@@ -290,6 +290,7 @@ public sealed class ReadingService : IDisposable
         HidRequest.NewReading(_settings.ListenOnly, _settings.AskAllowedVids);
         List<HidCollection> collections = HidInventory.Scan();
         Log.Write($"Refresh: {collections.Count} colecoes HID presentes.");
+        EnsurePassiveListeners(collections); // a mesma varredura, dentro da trava (auditoria, achado 2)
 
         var entries = new List<DeviceEntry>();
         var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -359,29 +360,6 @@ public sealed class ReadingService : IDisposable
         {
             if (Unsupported(id, group) is not { } entry || !seenKeys.Add(entry.Key)) continue;
             entries.Add(entry);
-        }
-
-        // 5) Dispositivos conhecidos que sumiram: continuam listados com o
-        //    ultimo valor conhecido e a idade dele.
-        foreach (var provider in _registry.HidProviders)
-        {
-            foreach (var (vid, pid) in provider.SupportedIds)
-            {
-                string key;
-                try { key = provider.LogicalKey(vid, pid); } catch { continue; }
-                if (!seenKeys.Add(key)) continue;
-
-                var cached = _cache.Get(key);
-                entries.Add(new DeviceEntry
-                {
-                    Key = key,
-                    DisplayName = cached?.DisplayName is { Length: > 0 } dn ? dn : Known.Name(vid, pid) ?? key,
-                    HardwareId = cached?.HardwareId ?? Known.Id(vid, pid),
-                    ProviderName = provider.Name,
-                    Reading = BatteryReading.Disconnected(L.T("nao esta conectado agora", "not connected right now")),
-                    Cache = cached,
-                });
-            }
         }
 
         _cache.Save();
@@ -509,15 +487,14 @@ public sealed class ReadingService : IDisposable
     };
 
     /// <summary>
-    /// Abre os listeners passivos (ex.: Rapoo). Chamado na inicializacao e em
-    /// cada Atualizar; nunca em timer.
+    /// Abre os listeners passivos (ex.: Rapoo) com as colecoes de uma varredura
+    /// que ja foi feita: a leitura completa chama, e o --listen do diag. Nunca em timer.
     /// </summary>
-    public void EnsurePassiveListeners()
+    public void EnsurePassiveListeners(IReadOnlyList<HidCollection> collections)
     {
         if (!_settings.PassiveListenersEnabled) return;
         try
         {
-            var collections = HidInventory.Scan();
             foreach (var provider in _registry.HidProviders.OfType<IPassiveListenerProvider>())
             {
                 try { provider.EnsureListening(collections); }

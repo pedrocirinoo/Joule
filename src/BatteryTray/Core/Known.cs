@@ -8,19 +8,19 @@ public static class Known
 {
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["1D57:FA60"] = "Mouse Attack Shark (dongle 2.4GHz)",
+        ["1D57:FA60"] = L.T("Mouse Attack Shark (dongle 2.4GHz)", "Attack Shark mouse (2.4 GHz receiver)"),
         ["1D57:FA61"] = L.T("Mouse Attack Shark (cabo)", "Attack Shark mouse (wired)"),
         ["24AE:1871"] = "Rapoo MT760 Mini",
         ["1532:057A"] = "Razer BlackShark V3",
         ["373B:10F0"] = "ATK 1K DONGLE-PAW",
         ["373B:107C"] = "ATK Mercury I / M1",
-        ["291D:385D"] = "MCHOSE V9 PRO (headset)",
+        ["291D:385D"] = L.T("MCHOSE V9 PRO (headset)", "MCHOSE V9 PRO (headset)"),
         ["2DC8:310A"] = "8BitDo Ultimate 2C",
         ["2DC8:301C"] = L.T("8BitDo Ultimate 2C (dongle ocioso)", "8BitDo Ultimate 2C (idle dongle)"),
         ["054C:0CE6"] = "DualSense (PS5)",
-        ["045E:0B12"] = "Xbox Wireless Controller",
-        ["045E:02E6"] = "Xbox Wireless Adapter",
-        ["045E:028E"] = "Xbox 360 Controller",
+        ["045E:0B12"] = L.T("Xbox Wireless Controller", "Xbox Wireless Controller"),
+        ["045E:02E6"] = L.T("Xbox Wireless Adapter", "Xbox Wireless Adapter"),
+        ["045E:028E"] = L.T("Xbox 360 Controller", "Xbox 360 Controller"),
         // 02FF e' o PID que o XInput informa para o Xbox no cabo, seja qual for o modelo.
         ["045E:02FF"] = L.T("Controle Xbox", "Xbox Controller"),
     };
@@ -47,9 +47,11 @@ public static class Known
     private static readonly Dictionary<string, DeviceKind> Kinds = new(StringComparer.OrdinalIgnoreCase)
     {
         ["1D57:FA60"] = DeviceKind.Mouse,
+        ["1D57:FA65"] = DeviceKind.Mouse,
         ["1D57:FA61"] = DeviceKind.Mouse,
         ["24AE:1871"] = DeviceKind.Mouse,
         ["1532:057A"] = DeviceKind.Headset,
+        ["0B05:1B84"] = DeviceKind.Headset, // ROG Pelta receiver
         ["373B:10F0"] = DeviceKind.Mouse,
         ["373B:107C"] = DeviceKind.Headset,
         ["291D:385D"] = DeviceKind.Headset,

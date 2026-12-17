@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using BatteryTray.Core;
+using BatteryTray.Interop;
 
 namespace BatteryTray.Scan;
 
@@ -73,11 +74,11 @@ internal static class ScanSelfTest
         Eq("endereco com zeros", "00:11:22:33:44:55", BluetoothScan.FormatAddress(0x001122334455));
 
         // --- render de propriedades de devnode ---
-        Eq("DEVPROP string", "Mouse BT", DeviceNodeScan.RenderValue(ScanNative.DEVPROP_TYPE_STRING, Utf16("Mouse BT\0")));
-        Eq("DEVPROP string list", "a | b", DeviceNodeScan.RenderValue(ScanNative.DEVPROP_TYPE_STRING_LIST, Utf16("a\0b\0\0")));
-        Eq("DEVPROP byte (bateria BT)", "85", DeviceNodeScan.RenderValue(ScanNative.DEVPROP_TYPE_BYTE, new byte[] { 85 }));
-        Eq("DEVPROP boolean", "true", DeviceNodeScan.RenderValue(ScanNative.DEVPROP_TYPE_BOOLEAN, new byte[] { 0xFF }));
-        Eq("DEVPROP uint32", "300", DeviceNodeScan.RenderValue(ScanNative.DEVPROP_TYPE_UINT32, BitConverter.GetBytes(300u)));
+        Eq("DEVPROP string", "Mouse BT", DeviceNodeScan.RenderValue(DeviceProperties.DEVPROP_TYPE_STRING, Utf16("Mouse BT\0")));
+        Eq("DEVPROP string list", "a | b", DeviceNodeScan.RenderValue(DeviceProperties.DEVPROP_TYPE_STRING_LIST, Utf16("a\0b\0\0")));
+        Eq("DEVPROP byte (bateria BT)", "85", DeviceNodeScan.RenderValue(DeviceProperties.DEVPROP_TYPE_BYTE, new byte[] { 85 }));
+        Eq("DEVPROP boolean", "true", DeviceNodeScan.RenderValue(DeviceProperties.DEVPROP_TYPE_BOOLEAN, new byte[] { 0xFF }));
+        Eq("DEVPROP uint32", "300", DeviceNodeScan.RenderValue(DeviceProperties.DEVPROP_TYPE_UINT32, BitConverter.GetBytes(300u)));
         Eq("DEVPROP desconhecido vira hex", "01 02 03", DeviceNodeScan.RenderValue(0x9999, new byte[] { 1, 2, 3 }));
 
         // --- candidatos ---

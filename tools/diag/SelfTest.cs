@@ -1,3 +1,4 @@
+using System.Globalization;
 using BatteryTray.Core;
 using BatteryTray.Interop;
 using BatteryTray.Providers;
@@ -23,6 +24,13 @@ internal static partial class SelfTest
         Log.Silent = true; // aparelhos de mentira abaixo nao vao para o joule.log de verdade
         RunAtkTests();
 
+        // --- Auditoria de 2026-11-21, achado 11: o joule.log vai para o Dillan quando algo da errado ---
+        string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Check("log: sem a pasta do usuario", Log.Scrub($@"exe={profile}\AppData\Local\JouleApp\current\Joule.exe") == @"exe=%USERPROFILE%\AppData\Local\JouleApp\current\Joule.exe");
+        Check("log: sem o nome de usuario solto", Environment.UserName.Length < 3 || !Log.Scrub($"Fone {Environment.UserName}: 80%").Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase));
+        Check("log: sem o dono do fone Bluetooth", Log.Scrub("  Fones de Maria: 80%") == "  Fones de [nome]: 80%" && Log.Scrub("Maria's AirPods: 50%") == "[nome]'s AirPods: 50%");
+        Check("log: marca e plataforma ficam", Log.Scrub("  Controle do Xbox: 60%") == "  Controle do Xbox: 60%");
+
         // --- Cor da alca do widget: valor editado a mao no settings.json ---
         Check("alca: opcoes conhecidas e #RRGGBB passam", Settings.HandleColor("neutral") == "neutral" && Settings.HandleColor("#2dd4bf") == "#2dd4bf");
         Check("alca: lixo volta para a cor do app", Settings.HandleColor("#12345G") == "joule" && Settings.HandleColor("vidro") == "joule" && Settings.HandleColor(null) == "joule");
@@ -42,6 +50,8 @@ internal static partial class SelfTest
         Eq("shark X6 em dezenas", 80, AttackSharkProvider.ParsePercent(B(0x03, 0x85, 0x40, 0x01, 8)));
         Eq("shark V6 cheio (captura real)", 100, AttackSharkProvider.ParsePercent(B(0x03, 0x24, 0x41, 0x01, 0x64)));
         Eq("shark V6 evento 40 em %", 64, AttackSharkProvider.ParsePercent(B(0x03, 0x24, 0x40, 0x01, 64)));
+        Eq("M900 Pro 8K 83% (captura da #157)", 83, AttackSharkProvider.ParsePercent(Hex("03 30 40 01 53")));
+        Null("M900 Pro 8K acima de 100 rejeitado", AttackSharkProvider.ParsePercent(B(0x03, 0x30, 0x40, 0x01, 101)));
         Null("shark V6 evento 41 so vale com 100", AttackSharkProvider.ParsePercent(B(0x03, 0x24, 0x41, 0x01, 80)));
         Null("shark evento 41 so vale no V6", AttackSharkProvider.ParsePercent(B(0x03, 0x55, 0x41, 0x01, 100)));
         Null("shark X3 sem escala conhecida", AttackSharkProvider.ParsePercent(B(0x03, 0x4D, 0x40, 0x01, 8)));
@@ -137,6 +147,45 @@ internal static partial class SelfTest
         }).Single();
         Check("aula wired shows cable state without inventing a percent", aulaWired.Reading is { Status: ReadingStatus.Charging, Percent: null } && aulaWired.Origin == "Cabo");
 
+        // --- ROG Pelta: only the two read questions (CC 12 07 level, CC 12 08 charging). ---
+        Check("pelta battery request CC 12 07", RogPeltaProvider.BuildRequest(0x07) is [0xCC, 0x12, 0x07]);
+        var peltaBattery = new byte[64]; peltaBattery[0] = 0xCC; peltaBattery[1] = 0x12; peltaBattery[2] = 0x07; peltaBattery[6] = 83;
+        Eq("pelta battery 83%", 83, RogPeltaProvider.ParseLevel(peltaBattery));
+        var peltaHigh = (byte[])peltaBattery.Clone(); peltaHigh[6] = 101;
+        Check("pelta out-of-range level rejected", RogPeltaProvider.ParseLevel(peltaHigh) is null);
+        var peltaErr = (byte[])peltaBattery.Clone(); peltaErr[5] = 0xFF; peltaErr[6] = 0xAA;
+        Check("pelta FF AA error rejected", RogPeltaProvider.ParseLevel(peltaErr) is null);
+        var peltaWrong = (byte[])peltaBattery.Clone(); peltaWrong[2] = 0x08;
+        Check("pelta reply to another command rejected", RogPeltaProvider.ParseLevel(peltaWrong) is null);
+        Check("pelta short reply rejected", RogPeltaProvider.ParseLevel(B(0xCC, 0x12, 0x07)) is null);
+        var peltaCharge = new byte[64]; peltaCharge[0] = 0xCC; peltaCharge[1] = 0x12; peltaCharge[2] = 0x08; peltaCharge[5] = 1;
+        Check("pelta charging flag", RogPeltaProvider.ParseCharging(peltaCharge));
+        Check("pelta owns only its receiver", new RogPeltaProvider().SupportedIds is [(0x0B05, 0x1B84)]);
+        // Report the headset sends on its own when the level changes (captured: CC 12 09 00 00 4A = 74%).
+        Eq("pelta pushed level 74%", 74, RogPeltaProvider.ParsePush(B(0xCC, 0x12, 0x09, 0x00, 0x00, 0x4A, 0x00)));
+        Check("pelta push above 100 rejected", RogPeltaProvider.ParsePush(B(0xCC, 0x12, 0x09, 0x00, 0x00, 0x65, 0x00)) is null);
+        Check("pelta push FF AA rejected", RogPeltaProvider.ParsePush(B(0xCC, 0x12, 0x09, 0x00, 0x00, 0xFF, 0xAA)) is null);
+        Check("pelta level reply is not a push", RogPeltaProvider.ParsePush(peltaBattery) is null);
+        var trend = new RogPeltaProvider.PeltaState();
+        trend.Observe(74);
+        Check("pelta trend unknown from one value", trend.Charging is null);
+        trend.Observe(75);
+        Check("pelta rising level means charging", trend.Charging == true);
+        trend.Observe(75);
+        Check("pelta same level keeps state", trend.Charging == true);
+        trend.Observe(74);
+        Check("pelta falling level means not charging", trend.Charging == false);
+        trend.Reset(60, true);
+        Check("pelta asked flag holds until level moves", trend.Charging == true);
+        // Charging report the headset sends on its own on plug/unplug (captured: CC 12 08 00 00 01 / 00).
+        Check("pelta plug report = charging", RogPeltaProvider.ParseChargePush(B(0xCC, 0x12, 0x08, 0x00, 0x00, 0x01, 0x00)) == true);
+        Check("pelta unplug report = not charging", RogPeltaProvider.ParseChargePush(B(0xCC, 0x12, 0x08, 0x00, 0x00, 0x00, 0x00)) == false);
+        Check("pelta odd charge byte rejected", RogPeltaProvider.ParseChargePush(B(0xCC, 0x12, 0x08, 0x00, 0x00, 0x07, 0x00)) is null);
+        Check("pelta level push is not a charge report", RogPeltaProvider.ParseChargePush(B(0xCC, 0x12, 0x09, 0x00, 0x00, 0x01, 0x00)) is null);
+        Check("pelta unplug changes state", trend.SetCharging(false) && trend.Charging == false);
+        Check("pelta same flag again is no change", !trend.SetCharging(false));
+        Check("pelta plug changes state", trend.SetCharging(true) && trend.Snapshot() is { Level: 60, Charging: true });
+
         // Confirmacao: o pico de um relatorio so (80, 90, 80 -- visto no log de 2026-10-22) nao troca o valor.
         var conf = new PassiveReportListener("t", _ => false, r => r[0], confirmReports: 2);
         conf.OnReport(B(80));
@@ -178,6 +227,26 @@ internal static partial class SelfTest
         var bsAsk = BlackSharkProvider.BuildRequest();
         Check("blackshark pergunta: 64 bytes, classe 21, XOR C7 (conferido no aparelho)", bsAsk.Length == 64 && bsAsk[10] == 0x21 && bsAsk[62] == 0xC7);
 
+        // --- Switch Pro Controller: 0x30/0x21, byte 2 bits 7..5 = nivel 0..4, bit 4 = carregando ---
+        // Relatorio real (Bluetooth, Steam aberta): 30 A5 40 ... -> nivel 2 (baixa), descarregando.
+        var swPro = new byte[362]; swPro[0] = 0x30; swPro[1] = 0xA5; swPro[2] = 0x40; swPro[12] = 0x09;
+        Check("switch pro captura real = LOW", SwitchProProvider.ParseStatus(swPro) is { Level: "LOW", Charging: false, Critical: false });
+        swPro[2] = 0x90;
+        Check("switch pro cheio e carregando", SwitchProProvider.ParseStatus(swPro) is { Level: "FULL", Charging: true });
+        swPro[2] = 0x60;
+        Check("switch pro media", SwitchProProvider.ParseStatus(swPro) is { Level: "MEDIUM" });
+        swPro[2] = 0x20;
+        Check("switch pro critica vira LOW marcada", SwitchProProvider.ParseStatus(swPro) is { Level: "LOW", Critical: true });
+        swPro[2] = 0x00;
+        Check("switch pro vazia", SwitchProProvider.ParseStatus(swPro) is { Level: "EMPTY" });
+        swPro[2] = 0xA0;
+        Check("switch pro nivel 5 rejeitado", SwitchProProvider.ParseStatus(swPro) is null);
+        var proSimple = new byte[362]; proSimple[0] = 0x3F; proSimple[2] = 0x80;
+        Check("switch pro modo simples 0x3F sem bateria", SwitchProProvider.ParseStatus(proSimple) is null);
+        Check("switch pro curto demais", SwitchProProvider.ParseStatus(B(0x30, 0x00, 0x80)) is null);
+        var proReply = new byte[49]; proReply[0] = 0x21; proReply[2] = 0x8E;
+        Check("switch pro resposta 0x21 tambem serve", SwitchProProvider.ParseStatus(proReply) is { Level: "FULL", Charging: false });
+
         // --- DualSense: relatorio 0x01 de 64 bytes (so o cabo), byte 53 = nivel + estado ---
         // O caso do controle real medido aqui: 0x29 = estado 2 (cheio), nivel 9.
         Eq("dualsense cheio no cabo", 100, DualSenseProvider.ParseStatus(Ds(0x29))?.Percent);
@@ -207,11 +276,18 @@ internal static partial class SelfTest
         Check("dualshock4 cabo marca carregando", DualShock4Provider.ParseStatus(ds4Usb)?.State == DualSenseProvider.ChargeState.Charging);
         var ds4Bt = new byte[547];
         Hex("11 C0 00 7F 7C 7F 81 08 00 60 00 00 AF 54 12 EB FC CF 00 C1 03 BF 03 37 16 0C F1 00 00 00 00 00 08").CopyTo(ds4Bt, 0);
-        Eq("dualshock4 bluetooth 0x08 = 85%", 85, DualShock4Provider.ParseStatus(ds4Bt)?.Percent);
+        Eq("dualshock4 bluetooth 0x08 = 100% (cheio para no nivel 8, item 38)", 100, DualShock4Provider.ParseStatus(ds4Bt)?.Percent);
+        var ds4Half = (byte[])ds4Bt.Clone(); ds4Half[32] = 0x04;
+        Eq("dualshock4 sem cabo nivel 4 = 50%", 50, DualShock4Provider.ParseStatus(ds4Half)?.Percent);
         var ds4Full = (byte[])ds4Usb.Clone(); ds4Full[30] = 0x1A;
-        Eq("dualshock4 cabo nivel 10 = 100% completa", 100, DualShock4Provider.ParseStatus(ds4Full)?.Percent);
+        // Item 38 (2026-11-24): a conta do cabo do hid-playstation do Linux; 11 era descartado e o controle cheio ficava sem dado.
+        Check("dualshock4 cabo nivel 10 = 100% carregando", DualShock4Provider.ParseStatus(ds4Full) is { Percent: 100, State: DualSenseProvider.ChargeState.Charging });
         ds4Full[30] = 0x1B;
-        Null("dualshock4 nivel 11 rejeitado", DualShock4Provider.ParseStatus(ds4Full)?.Percent);
+        Check("dualshock4 cabo nivel 11 = carga completa", DualShock4Provider.ParseStatus(ds4Full) is { Percent: 100, State: DualSenseProvider.ChargeState.Full });
+        ds4Full[30] = 0x1E;
+        Null("dualshock4 cabo nivel 14 (erro de carga) rejeitado", DualShock4Provider.ParseStatus(ds4Full)?.Percent);
+        ds4Full[30] = 0x0B;
+        Null("dualshock4 sem cabo nivel 11 rejeitado", DualShock4Provider.ParseStatus(ds4Full)?.Percent);
         Null("dualshock4 relatorio basico do bluetooth rejeitado", DualShock4Provider.ParseStatus(WithId(new byte[547], 0x01))?.Percent);
 
         // --- XInput: WIRED tem de ser descartado (8BitDo reporta WIRED/FULL falso) ---
@@ -307,6 +383,12 @@ internal static partial class SelfTest
             UpdatedUtc = stampBt, IsConnected = true,
         });
         Check("bt conectado nao inventa observacao", vivo.Detail is null && vivo.ObservedUtc == stampBt);
+        // Auditoria de 2026-11-21, achado 8: uma copia so do leitor de propriedades (app e JouleScan).
+        Eq("devnode: bateria BT em BYTE", 85, DeviceProperties.Number(DeviceProperties.DEVPROP_TYPE_BYTE, new byte[] { 85 }));
+        Eq("devnode: INT16 tambem vale (era so do JouleScan)", 300, DeviceProperties.Number(DeviceProperties.DEVPROP_TYPE_INT16, BitConverter.GetBytes((short)300)));
+        Eq("devnode: classe do aparelho em UINT32", 0x240404, DeviceProperties.Number(DeviceProperties.DEVPROP_TYPE_UINT32, BitConverter.GetBytes(0x240404u)));
+        Null("devnode: texto nao vira numero", DeviceProperties.Number(DeviceProperties.DEVPROP_TYPE_STRING, new byte[] { 0x38, 0, 0x35, 0 }));
+        Null("devnode: curto demais nao vira numero", DeviceProperties.Number(DeviceProperties.DEVPROP_TYPE_UINT32, new byte[] { 1, 2 }));
         Check("endereco formatado para diagnostico", BluetoothPnpProvider.FormatAddress("a0b1c2d3e4f5") == "A0:B1:C2:D3:E4:F5");
 
         // --- guarda das colecoes reservadas pelo Windows ---
@@ -320,6 +402,7 @@ internal static partial class SelfTest
         var registry = ProviderRegistry.CreateDefault();
         Check("1D57:FA60 -> AttackShark", registry.Resolve(0x1D57, 0xFA60)?.Name == "AttackShark");
         Check("1D57:FA61 -> AttackShark", registry.Resolve(0x1D57, 0xFA61)?.Name == "AttackShark");
+        Check("1D57:FA65 (receptor 8K, #157) -> AttackShark", registry.Resolve(0x1D57, 0xFA65)?.Name == "AttackShark");
         Check("24AE:1871 -> Rapoo", registry.Resolve(0x24AE, 0x1871)?.Name == "Rapoo");
         Check("1532:057A -> BlackShark", registry.Resolve(0x1532, 0x057A)?.Name == "BlackShark");
         Check("054C:0CE6 -> DualSense", registry.Resolve(0x054C, 0x0CE6)?.Name == "DualSense");
@@ -327,6 +410,13 @@ internal static partial class SelfTest
         Check("054C:09CC -> DualShock 4", registry.Resolve(0x054C, 0x09CC)?.Name == "DualShock 4");
         Check("desconhecido nao resolve", registry.Resolve(0x0951, 0x16B7) is null);
         Check("headset sem provider", registry.Resolve(0x291D, 0x385D) is null);
+        // Auditoria de 2026-11-21, achado 3: o Compx pegava todo o VID 3554, junto com o AULA F75.
+        var shared = SharedOwners(registry);
+        Report("dono unico: nenhum VID:PID com dois providers", shared.Count == 0, "com dois donos: " + string.Join(", ", shared.Take(8)));
+        Check("3554:FA09 so do AULA F75", registry.StandaloneProviders.Where(p => p.Handles(0x3554, 0xFA09)).Select(p => p.Name).SequenceEqual(new[] { "AULA F75" }));
+        // Achado 2: o Atualizar varria duas vezes, a primeira fora da trava. Agora o app tem uma varredura so, a do RefreshCore.
+        Check("app: uma varredura HID so, a da leitura completa", SourceFiles(Path.Combine("src", "BatteryTray")) is { } appFiles
+            && appFiles.Sum(f => File.ReadLines(f).Count(l => l.Contains("HidInventory.Scan()"))) == 1);
 
         // --- cache: leitura sem valor nao sobrescreve o ultimo valor bom ---
         var cache = new ReadingCache();
@@ -335,8 +425,7 @@ internal static partial class SelfTest
         cache.Update("k", "Mouse", "1D57:FA60", BatteryReading.NoData("sem relatorio"));
         Check("NoData nao apaga o cache", cache.Get("k")?.Percent == 60);
         Check("cache guarda o instante do relatorio", cache.Get("k") is { } c && Math.Abs((c.TimestampUtc - observed).TotalSeconds) < 2);
-        Check("idade do cache em minutos", ReadingCache.DescribeAge(TimeSpan.FromMinutes(30)) == "ha 30 min");
-        Check("idade recente vira agora", ReadingCache.DescribeAge(TimeSpan.FromSeconds(3)) == "agora");
+        Check("idade do cache em minutos", PanelView.Age(TimeSpan.FromMinutes(30)) == "há 30 min");
 
         // --- entrada da UI: valor do cache so aparece quando a leitura veio vazia ---
         var stale = new DeviceEntry
@@ -429,6 +518,9 @@ internal static partial class SelfTest
         Check("telefonia e' fone", Known.KindFromUsages(new (ushort, ushort)[] { (0x0C, 0x01), (0x0B, 0x01) }) == DeviceKind.Headset);
 
         // --- Linhas do painel (design v1) ---
+        // Fork: a previsao le uma pasta vazia, nao o previsao.json de quem roda o teste.
+        string previsaoVazia = Path.Combine(Path.GetTempPath(), "joule-diag-" + Guid.NewGuid().ToString("N"));
+        Previsao.UsarPasta(previsaoVazia);
         var now = new DateTime(2026, 10, 11, 12, 0, 0, DateTimeKind.Utc);
         DeviceEntry Dev(string name, BatteryReading r, bool live = false, CachedReading? cache = null) =>
             new() { Key = name, DisplayName = name, Reading = r, IsConnected = true, IsLive = live, Cache = cache };
@@ -437,20 +529,20 @@ internal static partial class SelfTest
         Check("faixa nao vira percentual", faixa.ValueKind == ValueKind.Band && faixa.BandCount == 3 && faixa.BandLabel == "Cheia");
         var baixo = PanelView.Row(Dev("shark", BatteryReading.Percentage(15), live: true), 20, now);
         Check("abaixo do limite e' alerta", baixo.IsLow && baixo.Note == "abaixo de 20%");
-        Check("ao vivo nao mostra idade", baixo.Age is null && !baixo.IsStale);
+        Check("fork: ao vivo e' \"ativo\", sem idade", baixo.Age == "ativo" && !baixo.IsStale);
         Check("verde: 100% informando a carga", PanelView.Row(Dev("f", BatteryReading.Percentage(100, chargeText: "carregando")), 20, now).IsFull);
         Check("verde: 100% sem informar a carga nao", !PanelView.Row(Dev("g", BatteryReading.Percentage(100)), 20, now).IsFull && !PanelView.Row(Dev("h", BatteryReading.Percentage(99, chargeText: "carregando")), 20, now).IsFull);
         Check("abrir o painel le se passou de 1 h", PanelView.ReadOnOpen(now.AddMinutes(-61), now));
         Check("abrir o painel nao le antes de 1 h nem sem leitura", !PanelView.ReadOnOpen(now.AddMinutes(-59), now) && !PanelView.ReadOnOpen(null, now));
         Check("no limite exato nao e' alerta",!PanelView.Row(Dev("x", BatteryReading.Percentage(20)), 20, now).IsLow);
         var velho = PanelView.Row(Dev("rapoo", BatteryReading.Percentage(94, "software da Rapoo fechado", observedUtc: now.AddHours(-2))), 20, now);
-        Check("sob demanda velho e' antigo", velho.IsStale && velho.Age == "há 2 h" && velho.Note == "software da Rapoo fechado");
+        Check("fork: valor de 2 h e' cinza e \"inativo\", sem linha de motivo", velho.IsStale && velho.Age == "inativo" && velho.Note is null);
         var recente = PanelView.Row(Dev("ds", BatteryReading.Percentage(100, observedUtc: now.AddMinutes(-3), chargeText: "carga completa")), 20, now);
-        Check("sob demanda recente nao e' antigo", !recente.IsStale && recente.Age == "há 3 min" && recente.Note is null);
+        Check("fork: carregando, a linha \"ativo\" some", !recente.IsStale && recente.Age is null && recente.Note is null);
         Check("carga completa chega na linha", recente.ChargeText == "carga completa");
         var guardado = new CachedReading { Percent = 70, TimestampUtc = now.AddMinutes(-1) };
         var doCache = PanelView.Row(Dev("c", BatteryReading.NoData("mouse parado"), cache: guardado), 20, now);
-        Check("valor do cache e' antigo mesmo recente", doCache.IsStale && doCache.Percent == 70);
+        Check("fork: mouse cochilando (cache de 1 min) segue colorido e \"ativo\"", !doCache.IsStale && doCache.Percent == 70 && doCache.Age == "ativo");
         Check("cabo sem numero e' cabo", PanelView.Row(Dev("8bitdo", BatteryReading.Charging()), 20, now).ValueKind == ValueKind.Cable);
 
         var ordem = PanelView.MainRows(new[]
@@ -527,6 +619,11 @@ internal static partial class SelfTest
         Eq("ss nova pro 4 de 8", 50, SteelSeriesProvider.NovaPro(pro, 0x12E0)?.Percent);
         Eq("ss aerox nivel 15 = 70%", 70, SteelSeriesProvider.Aerox(B(0xD2, 15), 0x1838)?.Percent);
         Check("ss aerox carregando", SteelSeriesProvider.Aerox(B(0xD2, 0x80 | 15), 0x1838)?.ChargeText == "carregando");
+        // Item 46 (#106): o Math.Clamp mostrava 0% no Aerox 3 com nivel 0; fora da faixa e' "sem dado" (regra 6).
+        Check("ss aerox nivel 0 e' sem dado, nao 0%", SteelSeriesProvider.Aerox(B(0xD2, 0), 0x1838) is { Status: ReadingStatus.NoData, Percent: null });
+        Check("ss aerox acima de 100 e' sem dado", SteelSeriesProvider.Aerox(B(0xD2, 22), 0x1838) is { Status: ReadingStatus.NoData, Percent: null });
+        Check("ss rival 255 e' sem dado, nao 100%", SteelSeriesProvider.Rival(B(255, 0, 0), 0x1830) is { Status: ReadingStatus.NoData, Percent: null });
+        Check("percentual fora de 0..100 e' sem dado em todo provider", BatteryReading.Percentage(-5).Status == ReadingStatus.NoData && BatteryReading.Percentage(101).Percent is null && BatteryReading.Percentage(0).Percent == 0 && BatteryReading.Percentage(100).Percent == 100);
         Eq("ss rival 3 percentual", 90, SteelSeriesProvider.Rival(B(90, 0, 1), 0x1830)?.Percent);
         Check("ss handles", new SteelSeriesProvider().Handles(0x1038, 0x12E0) && !new SteelSeriesProvider().Handles(0x1038, 0x0001));
 
@@ -578,6 +675,11 @@ internal static partial class SelfTest
 
         // --- regra 4: porta unica de escrita (sem aparelho: caminho que nao existe) ---
         Check("porta: so o HidRequest.cs escreve no aparelho", WritersOutsideTheGate() is { Count: 0 });
+        // Auditoria de 2026-11-21, achado 7: as sondas de setembro (.ps1 que escrevem em laco) estavam em tools/.
+        Check("porta: nenhum script .ps1 de src/ e tools/ escreve no aparelho", ScriptWriters() is { Count: 0 });
+        // Achado 5: o Velopack aplica a versao baixada no proximo login se ninguem desligar (decisao de 2026-11-24: so com o clique).
+        Check("atualizador: versao baixada so entra com o clique", SourceFiles(Path.Combine("src", "BatteryTray")) is { } progFiles
+            && progFiles.Where(f => Path.GetFileName(f) == "Program.cs").Any(f => File.ReadAllText(f).Contains(".SetAutoApplyOnStartup(false)")));
         var vendor = new HidCollection { Path = @"\?\joule-selftest-nao-existe", UsagePage = 0xFF00, Usage = 0x01, InputLen = 20, OutputLen = 20 };
         var sysMouse = new HidCollection { Path = vendor.Path, UsagePage = 0x01, Usage = 0x02, InputLen = 20, OutputLen = 20 };
         var sysKeyboard = new HidCollection { Path = vendor.Path, UsagePage = 0x01, Usage = 0x06, InputLen = 20, OutputLen = 20 };
@@ -624,6 +726,13 @@ internal static partial class SelfTest
             s0 = HidRequest.Sent;
 
             var razer = new HidCollection { Path = vendor.Path, Vid = 0x1532, Pid = 0x00B7, UsagePage = 0xFF00, Usage = 0x01, InputLen = 20, OutputLen = 20, FeatureLen = 90, Product = "teste" };
+            // Auditoria de 2026-11-21, achado 1: a segunda tentativa da feature (PR #56) so no GearHub e nunca em mouse/teclado de sistema.
+            var gearHub = new HidCollection { Path = vendor.Path, Vid = 0x3151, Pid = 0x402D, UsagePage = 0xFF00, Usage = 0x01, FeatureLen = 65 };
+            var gearHubMouse = new HidCollection { Path = vendor.Path, Vid = 0x3151, Pid = 0x402D, UsagePage = 0x01, Usage = 0x02, FeatureLen = 65 };
+            var gearHubKeyboard = new HidCollection { Path = vendor.Path, Vid = 0x3151, Pid = 0x402D, UsagePage = 0x01, Usage = 0x06, FeatureLen = 65 };
+            Check("feature: segunda tentativa no GearHub", HidRequest.RetriesFeature(gearHub));
+            Check("feature: segunda tentativa so no GearHub", !HidRequest.RetriesFeature(razer) && !HidRequest.RetriesFeature(feature));
+            Check("feature: segunda tentativa nunca em mouse ou teclado de sistema", !HidRequest.RetriesFeature(gearHubMouse) && !HidRequest.RetriesFeature(gearHubKeyboard));
             HidRequest.NewReading(false, SelfTestVid);
             gate.Ask(razer, hello, _ => true, TimeSpan.Zero);
             HidRequest.Feature(razer, new byte[90], TimeSpan.Zero, _ => false);
@@ -645,7 +754,7 @@ internal static partial class SelfTest
             gate.Ask(razer, hello, _ => true, TimeSpan.Zero);
             HidRequest.Blocked.Remove(razer.HardwareId);
             Check("modelo bloqueado: nada enviado, mesmo com licenca", HidRequest.Sent == s0 + 2);
-            Check("nenhum modelo bloqueado e nenhuma marca testada que pergunta, em 2026-11-12", HidRequest.Blocked.Count == 0 && HidRequest.Tested.Count == 0);
+            Check("nenhum modelo bloqueado; fork: so a Compx (3554) pergunta sem licenca", HidRequest.Blocked.Count == 0 && HidRequest.Tested.SetEquals(new ushort[] { 0x3554 }));
             HidRequest.NewReading(false, SelfTestVid);
         }
         Check("so escutar desligado e nenhuma licenca no comeco", new Settings() is { ListenOnly: false, AskAllowedVids.Count: 0 });
@@ -674,11 +783,37 @@ internal static partial class SelfTest
         L.Set("pt");
         Check("idioma: modo ingles troca os textos e o portugues volta", english && PanelView.Age(TimeSpan.FromMinutes(5)) == "há 5 min");
         L.Set("fr");
+        Check("idioma: espanhol escolhido ou do Windows", L.Resolve("es") == "es");
+        L.Set("es");
+        Check("idioma: espanhol traduz textos e intervalos (PR #254)", L.T("Configurações", "Settings") == "Configuración" && PanelView.Age(TimeSpan.FromMinutes(5)) == "hace 5 min");
+        L.Set("fr");
         Check("idioma: frances traduz textos e intervalos", L.T("Configurações", "Settings") != "Settings" && PanelView.Age(TimeSpan.FromMinutes(5)) == "il y a 5 min");
         L.Set("ru");
         Check("idioma: russo traduz textos e intervalos", L.T("Configurações", "Settings") == "Настройки" && PanelView.Age(TimeSpan.FromMinutes(5)) == "5 мин назад");
         var russianNoData = new DeviceEntry { Key = "ru", DisplayName = "AJAZZ", Reading = BatteryReading.NoData(L.T("o receptor não respondeu", "the receiver didn’t answer")), IsConnected = true };
         Check("idioma: motivo sem dado inteiramente по-русски", PanelView.Reason(russianNoData) == "Сейчас нет данных: ресивер не ответил.");
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("tr-TR");
+            L.Set("auto");
+            Check("idioma: modo automatico usa turco no Windows em turco",
+                L.Code == "tr" && L.T("Configurações", "Settings") == "Ayarlar");
+            L.Set("en");
+            Check("idioma: escolha explicita sobrepoe o idioma do Windows",
+                L.Code == "en" && L.Percent(42) == "42%");
+            L.Set("tr");
+            Check("idioma: turco preserva os valores nas frases e mostra a porcentagem antes do numero",
+                PanelView.Age(TimeSpan.FromMinutes(5)) == "5 dk. önce" && L.Percent(42) == "%42"
+                && L.T("versão", "Restart and update to 0.2.3") == "Yeniden başlat ve 0.2.3 sürümüne güncelle");
+            Check("idioma: turco capitaliza o i com ponto e mantem o fallback em ingles",
+                PanelView.Sentence("izin verilmedi") == "İzin verilmedi."
+                && L.T("texto novo", "New untranslated text") == "New untranslated text");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
         L.Set("pt");
 
         // --- tela depois de atualizar (2026-11-12) ---
@@ -686,9 +821,18 @@ internal static partial class SelfTest
         Check("apoio: nao abre de novo na mesma versao", Changes.UpdatedFrom("0.2.0", "0.2.0", onboardingDone: true) is null);
         Check("apoio: abre vindo de versao sem a tela", Changes.UpdatedFrom("", "0.2.0", onboardingDone: true) == "");
         Check("apoio: abre a cada versao nova", Changes.UpdatedFrom("0.2.0", "0.2.1", onboardingDone: true) == "0.2.0");
-        Check("novidades: so as mais novas que a versao de antes",
-            Changes.Since("0.1.22").Count == Changes.All.Count(c => Version.Parse(c.Version) > new Version(0, 1, 22))
-            && Changes.Since("99.0.0").Count == 0 && Changes.Since("").Count == Changes.All.Length);
+        // 2026-11-24 (pedido do Dillan): so a versao mais nova; antes juntava todas as que a pessoa nao viu.
+        var newestChange = Changes.All.Max(c => Version.Parse(c.Version))!;
+        var previousChange = Changes.All.Select(c => Version.Parse(c.Version)).Where(v => v < newestChange).Max()!;
+        Check("novidades: so a versao mais nova, para quem vem da anterior",
+            Changes.Since(previousChange.ToString()).All(c => Version.Parse(c.Version) == newestChange || c.Important)
+            && Changes.Since(previousChange.ToString()).Count(c => Version.Parse(c.Version) == newestChange) == Changes.All.Count(c => Version.Parse(c.Version) == newestChange));
+        Check("novidades: quem pulou versoes ve so a mais nova", Changes.Since("0.1.22").All(c => Version.Parse(c.Version) == newestChange) && Changes.Since("").All(c => Version.Parse(c.Version) == newestChange));
+        Check("novidades: Joule Teste (0.1.x) ve so a versao do main que esta testando", Changes.Since("0.1.47").All(c => Version.Parse(c.Version) == newestChange) && Changes.Since("0.1.47").Count > 0);
+        Check("novidades: nada novo, nada na lista", Changes.Since("99.0.0").Count == 0);
+        Check("configuracao: procurar atualizacao sozinho vem ligada e vai para o JSON",
+            new Settings().AutoUpdateCheck && System.Text.Json.JsonSerializer.Serialize(new Settings()).Contains("\"autoUpdateCheck\":true"));
+        Check("primeira tela: aviso do Defender para quem chega na 0.2.4", Changes.Since("0.2.3").Any(c => c.Version == Changes.DefenderNoticeVersion));
         Check("novidades: toda novidade tem versao valida e as duas linguas",
             Changes.All.All(c => Version.TryParse(c.Version, out _) && c.TitleEn.Length > 0 && c.TextEn.Length > 0));
         Check("novidades: importante aparece por mais uma atualizacao, e so uma",
@@ -763,6 +907,14 @@ internal static partial class SelfTest
         Check("aparelho que saiu vira desconectado", gone is { IsConnected: false } && gone.Reading.Status == ReadingStatus.Disconnected);
         Check("aparelho que saiu nao recebe pergunta", HidRequest.Sent == sentBefore);
         Check("o outro aparelho segue conectado", after?.Devices.First(d => d.Key == "hid:rapoo").IsConnected == true);
+
+        // Todo texto do app esta em cada tabela, traduzido ou marcado TODO (o tradutor procura TODO).
+        foreach (var lingua in Traducoes.Nomes)
+        {
+            var falta = Traducoes.Faltando(lingua);
+            Report($"traducao {lingua}: nenhum texto do app fora da tabela", falta is { Count: 0 },
+                falta is null ? "codigo nao achado" : $"{falta.Count} faltam (rode tools/diag --traducoes): {string.Join(" | ", falta.Take(3))}");
+        }
 
         Console.WriteLine();
         Console.WriteLine($"  {_passed} passou, {_failed} falhou");
@@ -844,6 +996,43 @@ internal static partial class SelfTest
     /// aparelho (a declaracao extern do HidNative nao conta). Null = codigo-fonte
     /// nao achado, e o teste falha: rodar da pasta do repositorio.
     /// </summary>
+    /// <summary>
+    /// VID:PID que mais de um provider reivindica. Varre todos os PID dos VID que os providers
+    /// conhecem (os da tabela HID e as constantes Vid* de cada provider).
+    /// </summary>
+    private static List<string> SharedOwners(ProviderRegistry registry)
+    {
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        var vids = registry.HidProviders.SelectMany(p => p.SupportedIds.Select(i => i.Vid))
+            .Concat(registry.HidProviders.Cast<object>().Concat(registry.StandaloneProviders)
+                .SelectMany(p => p.GetType().GetFields(flags))
+                .Where(f => f.IsLiteral && f.FieldType == typeof(ushort) && f.Name.Contains("Vid"))
+                .Select(f => (ushort)f.GetRawConstantValue()!))
+            .Distinct().ToList();
+        var shared = new List<string>();
+        foreach (var vid in vids)
+            for (int pid = 0; pid <= 0xFFFF; pid++)
+            {
+                int owners = registry.Resolve(vid, (ushort)pid) is null ? 0 : 1;
+                foreach (var p in registry.StandaloneProviders) if (p.Handles(vid, (ushort)pid)) owners++;
+                if (owners > 1) shared.Add(Known.Id(vid, (ushort)pid));
+            }
+        return shared;
+    }
+
+    /// <summary>Scripts .ps1 de src/ e tools/ que chamam escrita HID. Null = codigo-fonte nao achado.</summary>
+    private static List<string>? ScriptWriters()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "src", "BatteryTray"))) root = root.Parent;
+        if (root is null) return null;
+        var call = new System.Text.RegularExpressions.Regex(@"\b(WriteFile|HidD_SetFeature|HidD_SetOutputReport)\b");
+        return new[] { "src", "tools" }
+            .SelectMany(d => Directory.EnumerateFiles(Path.Combine(root.FullName, d), "*.ps1", SearchOption.AllDirectories))
+            .Where(f => call.IsMatch(File.ReadAllText(f)))
+            .ToList();
+    }
+
     private static List<string>? WritersOutsideTheGate()
     {
         var call = new System.Text.RegularExpressions.Regex(@"\b(WriteFile\w*|HidD_SetFeature|HidD_SetOutputReport)\s*\(");

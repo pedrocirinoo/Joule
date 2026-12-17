@@ -636,7 +636,7 @@ public sealed class RingItem
                 HasArc = v.Percent > 0;
                 ArcDash = new DoubleCollection { C * v.Percent / 100 / T, C / T };
                 if (v.Percent < 100) ArcCap = PenLineCap.Round;
-                ValueText = $"{v.Percent}%";
+                ValueText = L.Percent(v.Percent);
                 break;
 
             case ValueKind.Band:

@@ -10,8 +10,6 @@ public static class Autostart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = Ui.AppInfo.Id;
-    /// <summary>Nome da entrada antes do Joule; migrada em RefreshPathIfEnabled.</summary>
-    private const string LegacyValueName = "BatteryTray";
 
     public static string ExecutablePath => Environment.ProcessPath ?? System.Windows.Forms.Application.ExecutablePath;
 
@@ -47,24 +45,9 @@ public static class Autostart
     {
         try
         {
+            // A limpeza do autostart "BatteryTray" de antes do Joule saiu em 2026-11-24 (auditoria, achado 15):
+            // apagava a entrada de qualquer programa com esse nome, e so os PCs do dono tiveram o nome antigo.
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-
-            // Antes do Run, o autostart era um atalho na pasta Inicializar, que
-            // abria o BatteryTray.exe velho junto com o Joule a cada login.
-            // O canal de teste nunca herda o autostart antigo: ele e' do main.
-            string legacyLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), LegacyValueName + ".lnk");
-            if (!Ui.AppInfo.IsTest && File.Exists(legacyLink))
-            {
-                File.Delete(legacyLink);
-                key?.SetValue(ValueName, CommandLine, RegistryValueKind.String);
-                Log.Write($"Autostart: atalho antigo removido ({legacyLink}).");
-            }
-
-            if (!Ui.AppInfo.IsTest && key?.GetValue(LegacyValueName) is string legacy && legacy.Length > 0)
-            {
-                key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
-                key.SetValue(ValueName, CommandLine, RegistryValueKind.String);
-            }
             if (key?.GetValue(ValueName) is string current &&
                 !string.Equals(current, CommandLine, StringComparison.OrdinalIgnoreCase))
             {

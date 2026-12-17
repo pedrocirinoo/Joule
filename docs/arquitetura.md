@@ -66,6 +66,6 @@ espera a resposta e limita a sessão a 48 perguntas. Veja o
 - Os dados ficam em `%LOCALAPPDATA%\Joule\`: `settings.json`, `state.json`
   (cache) e `joule.log`.
 - Instalador e atualizador são do [Velopack](https://github.com/velopack/velopack).
-  O app consulta o GitHub Releases ao abrir e a cada hora.
+  O app consulta o GitHub Releases ao abrir (uma chave nas Configurações desliga isso).
 - Uma segunda instância não abre: ela pede à que já está rodando para mostrar
   o painel.

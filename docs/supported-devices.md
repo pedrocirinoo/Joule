@@ -23,6 +23,7 @@ each protocol query once per reading (see [SECURITY.md](../SECURITY.md)).
 | DualSense (PS5) | cable; Bluetooth not tested yet | listens | Over Bluetooth the controller only reports battery after a program such as Steam writes to it; Joule only reads what it already sends |
 | DualShock 4 (PS4) | cable and Bluetooth, not tested yet | listens | Same as the DualSense over Bluetooth |
 | Xbox controllers | adapter, cable | XInput | Coarse level (low / medium / full) on the adapter; "on cable" when wired |
+| Switch Pro Controller (`057E:2009`) | Bluetooth; cable not tested yet | listens | Coarse level (empty / low / medium / full) and charging. Like the DualSense over Bluetooth, it only reports battery after a program such as Steam switches it to full reports; Joule only reads what it already sends |
 | 8BitDo Ultimate 2C | cable | XInput | Only "on cable", no percentage. On the dongle it reports a false value, which Joule discards |
 | Any Bluetooth device | Bluetooth | reads Windows | The same number as *Settings > Bluetooth*. Nothing goes over the radio |
 | Zaopin ZPW MAX (8K) | `3554:F527` receiver | asks | Battery percentage confirmed on hardware |
@@ -32,6 +33,7 @@ each protocol query once per reading (see [SECURITY.md](../SECURITY.md)).
 | ATK A9 Ultra V2 | `373B:11FE` 8K NANO receiver | asks | Battery percentage confirmed on hardware. A mouse asleep does not answer; move it and the next reading picks it up |
 | ATK 1K DONGLE-PAW (`373B:10F0`) | dongle | asks | One battery query per reading, independent of ATK HUB. The receiver may report charging with the cable unplugged |
 | ATK Mercury I / M1 (`373B:107C`) | dongle | asks | Receiver `0005`, headset `0007`. Three queries verify version, layout and percentage. Charging state pending |
+| ASUS ROG Pelta | `0B05:1B84` 2.4 GHz receiver | asks, then listens | Asks level and charging flag once per reading; between readings it listens to the level the headset sends on its own (live). Charging updates instantly from the report the headset sends when the cable is plugged or unplugged. Confirmed on hardware. Close Armoury Crate, which holds the same channel |
 
 ### Reading the checked ATK devices
 
@@ -92,6 +94,7 @@ showing Joule reading it on their own PC (November 2026).
 | HyperX | Cloud II Wireless, Cloud Alpha Wireless, Cloud Alpha 2 Wireless, Cloud Flight; Pulsefire Dart | asks |
 | Corsair | 22 mice and keyboards on the Slipstream dongle; Void, Void Wireless V2, HS80 Max, Virtuoso Max, Virtuoso XT / SE | asks (read only) |
 | Attack Shark | X6, X11, X11 SE, Delux M600 Pro on the same receiver as the R1 | listens |
+| M900 Pro 8K | 8K receiver `1D57:FA65`, same messages as the Attack Shark receiver | listens |
 | Attack Shark | R2 (GearHub-V5 receiver), R5 Ultra, R6, R8 | asks |
 | ATK, VXE, VGN, Pulsar, Dareu, Hitscan | "report 8" protocol of Compx/Beken chips (192 ATK models) | asks |
 | AULA | F75 (`3554:FA09` receiver) | asks only for battery on the receiver |

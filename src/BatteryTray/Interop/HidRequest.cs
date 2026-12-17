@@ -251,10 +251,10 @@ public sealed class HidRequest : IDisposable
             // Most HID drivers accept feature reports on a metadata-only handle,
             // but some GearHub receivers require explicit read/write access.
             // Retry only the same caller-supplied battery request.
-            // shortcut: experimento do PR #56 aberto por uma versao (2026-11-16, regras 2 e 4 da SEGURANCA.md); revisar o log na proxima versao e manter, restringir ao GearHub ou tirar.
+            // Experimento do PR #56 (2026-11-16); desde 2026-11-24 so no GearHub e nunca em mouse/teclado de sistema (auditoria, achado 1).
             if (!HidD_SetFeature(handle, (byte[])request.Clone(), request.Length))
             {
-                if (OverCap()) return null; // a segunda batida conta no teto de 48 como qualquer pergunta
+                if (!RetriesFeature(target) || OverCap()) return null; // a segunda batida conta no teto de 48 como qualquer pergunta
                 Log.Write($"Feature em {target.HardwareId} recusada com acesso 0: segunda tentativa com leitura e escrita (experimento PR #56).");
                 CloseHandle(handle);
                 handle = CreateFile(target.Path, GENERIC_READ | GENERIC_WRITE,
@@ -277,6 +277,9 @@ public sealed class HidRequest : IDisposable
             if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
         }
     }
+
+    /// <summary>Quem ganha a segunda tentativa da feature (PR #56): so o receptor GearHub-V5, e nunca a colecao de mouse/teclado de sistema (regra 3).</summary>
+    internal static bool RetriesFeature(HidCollection c) => c.Vid == 0x3151 && c.Pid == 0x402D && CanAsk(c);
 
     /// <summary>
     /// So LEITURA: um GET_REPORT de feature, nenhuma pergunta antes (Rapoo VT9).
